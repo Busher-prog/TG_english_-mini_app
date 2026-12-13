@@ -1,0 +1,171 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Each test gets a fresh browser context, i.e. fresh demo data in localStorage. */
+test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  (page as Page & { errors?: string[] }).errors = errors;
+  // The Telegram SDK is not reachable from CI sandboxes; the app must work without it.
+  await page.route('https://telegram.org/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+});
+
+test.afterEach(async ({ page }) => {
+  expect((page as Page & { errors?: string[] }).errors ?? []).toEqual([]);
+});
+
+async function finishCards(page: Page) {
+  for (let i = 0; i < 60; i++) {
+    if (await page.getByTestId('results').isVisible()) return;
+    await page.getByTestId('card-front').click({ force: true });
+    await page.getByTestId('rate-good').click();
+    await expect(page.getByTestId('rate-good')).toBeHidden({ timeout: 5000 }).catch(() => {});
+  }
+}
+
+test('home shows the demo student and today’s plan', async ({ page }) => {
+  await page.goto('/learn/home');
+  await expect(page.getByText('Hey, Maksym!')).toBeVisible();
+  await expect(page.getByTestId('streak')).toHaveText(/7-day streak/);
+  await expect(page.getByTestId('due-count')).toContainText('12');
+});
+
+test('daily practice → results → streak grows → state survives reload', async ({ page }) => {
+  await page.goto('/learn/home');
+  await page.getByRole('button', { name: /Start/ }).click();
+  await expect(page).toHaveURL(/\/learn\/practice\/.+mode=cards/);
+  await finishCards(page);
+  await expect(page.getByTestId('results')).toContainText('21 words reviewed');
+  await expect(page.getByTestId('result-streak')).toContainText('8-day streak');
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await expect(page.getByText('All done for today!')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('streak')).toHaveText(/8-day streak/);
+  await expect(page.getByText('All done for today!')).toBeVisible();
+});
+
+test('exit sheet leaves the practice and progress is kept', async ({ page }) => {
+  await page.goto('/learn/practice');
+  await page.getByTestId('scope-daily').click();
+  await page.getByTestId('card-front').click();
+  await page.getByTestId('rate-easy').click();
+  await expect(page.getByTestId('left')).toHaveText('20 left');
+  await page.getByRole('button', { name: 'Exit' }).click();
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  await expect(page).toHaveURL(/\/learn\/home/);
+  await expect(page.getByText(/Today: 1 of 21/)).toBeVisible();
+});
+
+test('multiple choice, writing and match tests work', async ({ page }) => {
+  await page.goto('/learn/practice');
+  await page.getByTestId('test-choice').click();
+  await page.getByTestId('option').first().click();
+  await expect(page.getByTestId('feedback')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByTestId('left')).toHaveText('9 left');
+
+  await page.goto('/learn/practice');
+  await page.getByTestId('test-writing').click();
+  await page.getByTestId('writing-input').fill('zzz');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('feedback')).toContainText('Not quite');
+
+  await page.goto('/learn/practice');
+  await page.getByTestId('test-match').click();
+  for (let i = 0; i < 10; i++) {
+    await page.getByTestId('option').first().click();
+    if (i % 5 < 4) await expect(page.getByText('Matched pairs')).toBeVisible();
+    if (await page.getByTestId('results').isVisible({ timeout: 1500 }).catch(() => false)) break;
+  }
+  await expect(page.getByTestId('results')).toBeVisible();
+});
+
+test('dictionary: add a word with the offline suggestion, favourite it, find it', async ({ page }) => {
+  await page.goto('/learn/words/new');
+  await page.getByLabel('English word or phrase').fill('brave');
+  await page.getByRole('button', { name: 'Suggest' }).click();
+  await expect(page.getByLabel('Translation', { exact: true })).toHaveValue('хоробрий');
+  await page.getByRole('button', { name: 'Save to dictionary' }).click();
+  await expect(page).toHaveURL(/\/learn\/words\/[^n]/);
+  await expect(page.getByRole('heading', { name: 'brave' })).toBeVisible();
+  const star = page.locator('button[aria-pressed]');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/learn/words');
+  await expect(page.getByText('brave')).toBeVisible();
+  await page.getByRole('tab', { name: 'Favorites' }).click();
+  await expect(page.getByText('brave')).toBeVisible();
+});
+
+test('lesson page: practise the lesson’s words', async ({ page }) => {
+  await page.goto('/learn/lessons');
+  await expect(page.getByTestId('lesson-card')).toHaveCount(5);
+  await page.getByTestId('lesson-card').first().click();
+  await expect(page.getByText('Lesson Summary')).toBeVisible();
+  await page.getByTestId('practice-lesson').click();
+  await expect(page).toHaveURL(/\/learn\/practice\//);
+  await expect(page.getByTestId('left')).toHaveText('10 left');
+});
+
+test('homework: submit, teacher returns, resubmit, teacher accepts', async ({ page }) => {
+  await page.goto('/learn/homework');
+  await page.getByTestId('homework-card').first().click();
+  await page.getByTestId('hw-text').fill('I have already finished my homework.');
+  await page.getByTestId('file-input').setInputFiles({ name: 'answer.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) });
+  await expect(page.getByText('answer.png')).toBeVisible();
+  await page.getByTestId('hw-submit').click();
+  await expect(page.getByText('Waiting for review')).toBeVisible();
+  const url = page.url();
+
+  await page.goto('/learn/settings');
+  await page.getByTestId('demo-return').click();
+  await page.goto(url);
+  await expect(page.getByTestId('hw-submit')).toHaveText(/Send corrected work/);
+  await page.getByTestId('hw-text').fill('Fixed version.');
+  await page.getByTestId('hw-submit').click();
+  await expect(page.getByText('Attempt 2')).toBeVisible();
+
+  await page.goto('/learn/settings');
+  await page.getByTestId('demo-check').click();
+  await page.goto('/learn/homework?tab=checked');
+  await expect(page.getByTestId('homework-card')).toHaveCount(2);
+});
+
+test('ask teacher: new question, teacher answers, follow-up', async ({ page }) => {
+  await page.goto('/learn/questions/new');
+  await page.getByRole('button', { name: 'Grammar' }).click();
+  await page.getByLabel('Type your question…').fill('When do I use “yet”?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page).toHaveURL(/\/learn\/questions\/[^n]/);
+  await expect(page.getByTestId('messages')).toContainText('When do I use');
+  await expect(page.getByText('Waiting for an answer')).toBeVisible();
+  const url = page.url();
+  await page.goto('/learn/settings');
+  await page.getByTestId('demo-reply').click();
+  await page.goto(url);
+  await expect(page.getByText('Answered')).toBeVisible();
+  await page.getByTestId('reply-input').fill('Thank you!');
+  await page.getByTestId('reply-send').click();
+  await expect(page.getByTestId('messages')).toContainText('Thank you!');
+});
+
+test('settings: language and theme persist', async ({ page }) => {
+  await page.goto('/learn/settings');
+  await page.getByTestId('lang-uk').click();
+  await expect(page.getByRole('heading', { name: 'Профіль' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Темна' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Профіль' })).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.goto('/learn/home');
+  await expect(page.getByText('Привіт, Maksym!')).toBeVisible();
+});
+
+test('progress page renders stats and charts', async ({ page }) => {
+  await page.goto('/learn/progress');
+  await expect(page.getByTestId('tile-total')).toContainText('50');
+  await expect(page.getByTestId('chart-reviewed').locator('svg')).toBeVisible();
+  await expect(page.getByTestId('calendar')).toBeVisible();
+  await page.getByRole('tab', { name: '30 days' }).click();
+  await expect(page.getByTestId('chart-growth').locator('svg')).toBeVisible();
+});
