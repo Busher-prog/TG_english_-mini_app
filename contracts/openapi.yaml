@@ -1,0 +1,2546 @@
+openapi: 3.0.3
+info:
+  title: English Learning App
+  version: 1.0.0
+servers:
+- url: /api/v1
+security:
+- Bearer: []
+paths:
+  /auth/telegram:
+    post:
+      operationId: post_auth_telegram
+      tags:
+      - student
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /me:
+    get:
+      operationId: get_me
+      tags:
+      - student
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /me/settings:
+    put:
+      operationId: put_me_settings
+      tags:
+      - student
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+  /home:
+    get:
+      operationId: get_home
+      tags:
+      - student
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Home'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /words:
+    get:
+      operationId: get_words
+      tags:
+      - student
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: filter
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - new
+          - learning
+          - learned
+          - difficult
+          - favorites
+      - name: lessonId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: topic
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - date
+          - alpha
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_words
+      tags:
+      - student
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Term'
+  /words/{id}:
+    get:
+      operationId: get_words_id
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /words/{id}/favorite:
+    put:
+      operationId: put_words_id_favorite
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Favorite'
+  /lessons:
+    get:
+      operationId: get_lessons
+      tags:
+      - student
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Lesson'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /lessons/{id}:
+    get:
+      operationId: get_lessons_id
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lesson'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /practice:
+    post:
+      operationId: post_practice
+      tags:
+      - student
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Practice'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Start'
+  /practice/{id}:
+    get:
+      operationId: get_practice_id
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Practice'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /practice/{id}/answers:
+    post:
+      operationId: post_practice_id_answers
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Answer'
+  /progress:
+    get:
+      operationId: get_progress
+      tags:
+      - student
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /assignments:
+    get:
+      operationId: get_assignments
+      tags:
+      - student
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /assignments/{id}/submissions:
+    post:
+      operationId: post_assignments_id_submissions
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payload'
+  /threads:
+    get:
+      operationId: get_threads
+      tags:
+      - student
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Thread'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_threads
+      tags:
+      - student
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Thread'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Question'
+  /threads/{id}/messages:
+    post:
+      operationId: post_threads_id_messages
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payload'
+  /teacher/dashboard:
+    get:
+      operationId: get_teacher_dashboard
+      tags:
+      - teacher
+      parameters: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students:
+    get:
+      operationId: get_teacher_students
+      tags:
+      - teacher
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_students
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+  /teacher/students/{id}:
+    get:
+      operationId: get_teacher_students_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_students_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Profile'
+  /teacher/students/{id}/erase:
+    post:
+      operationId: post_teacher_students_id_erase
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Delete'
+  /teacher/students/{id}/invite:
+    post:
+      operationId: post_teacher_students_id_invite
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/notes:
+    get:
+      operationId: get_teacher_students_id_notes
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_students_id_notes
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Note'
+  /teacher/students/{id}/progress:
+    get:
+      operationId: get_teacher_students_id_progress
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stats'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/words:
+    get:
+      operationId: get_teacher_students_id_words
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: filter
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - new
+          - learning
+          - learned
+          - difficult
+          - favorites
+      - name: lessonId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: topic
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - date
+          - alpha
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/words:
+    post:
+      operationId: post_teacher_words
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Batch'
+  /teacher/words/{id}:
+    put:
+      operationId: put_teacher_words_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Word'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Term'
+  /teacher/lessons:
+    get:
+      operationId: get_teacher_lessons
+      tags:
+      - teacher
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Editor'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_lessons
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Editor'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+  /teacher/lessons/{id}:
+    get:
+      operationId: get_teacher_lessons_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Editor'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_lessons_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-Version
+        in: header
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Editor'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Draft'
+  /teacher/lessons/{id}/publish:
+    post:
+      operationId: post_teacher_lessons_id_publish
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Editor'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Version'
+  /teacher/assignments:
+    get:
+      operationId: get_teacher_assignments
+      tags:
+      - teacher
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_assignments
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assign'
+  /teacher/submissions/{id}/review:
+    put:
+      operationId: put_teacher_submissions_id_review
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+  /teacher/threads:
+    get:
+      operationId: get_teacher_threads
+      tags:
+      - teacher
+      parameters:
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Thread'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/threads/{id}/messages:
+    post:
+      operationId: post_teacher_threads_id_messages
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payload'
+  /teacher/ai/lesson:
+    post:
+      operationId: post_teacher_ai_lesson
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Content'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Generate'
+  /ai/term:
+    post:
+      operationId: post_ai_term
+      tags:
+      - both
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Suggest'
+  /files:
+    post:
+      operationId: post_files
+      tags:
+      - both
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileInput'
+  /files/{id}/complete:
+    post:
+      operationId: post_files_id_complete
+      tags:
+      - both
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /files/{id}:
+    get:
+      operationId: get_files_id
+      tags:
+      - both
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Url'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /words/{id}/audio:
+    get:
+      operationId: get_words_id_audio
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Url'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+          format: uuid
+      required:
+      - code
+      - message
+      - requestId
+    Ok:
+      type: object
+      additionalProperties: false
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    Login:
+      type: object
+      additionalProperties: false
+      properties:
+        initData:
+          type: string
+      required:
+      - initData
+    Session:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        student:
+          $ref: '#/components/schemas/Student'
+      required:
+      - token
+      - expiresAt
+      - student
+    Invite:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - url
+      - expiresAt
+    Profile:
+      type: object
+      additionalProperties: false
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        age:
+          type: integer
+        level:
+          type: string
+          enum:
+          - A1
+          - A2
+          - B1
+          - B2
+          - C1
+          - C2
+        native:
+          type: string
+          enum:
+          - uk
+          - ru
+        ui:
+          type: string
+          enum:
+          - uk
+          - ru
+          - en
+        timezone:
+          type: string
+        dailyLimit:
+          type: integer
+        active:
+          type: boolean
+      required:
+      - firstName
+      - level
+      - native
+      - ui
+      - timezone
+      - dailyLimit
+      - active
+    Settings:
+      type: object
+      additionalProperties: false
+      properties:
+        reminder:
+          type: boolean
+        localTime:
+          type: string
+        quietStart:
+          type: string
+        quietEnd:
+          type: string
+        ui:
+          type: string
+          enum:
+          - uk
+          - ru
+          - en
+        theme:
+          type: string
+          enum:
+          - auto
+          - light
+          - dark
+        autoplay:
+          type: boolean
+        hideExample:
+          type: boolean
+      required:
+      - reminder
+      - localTime
+      - quietStart
+      - quietEnd
+      - ui
+      - theme
+      - autoplay
+      - hideExample
+    Student:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        profile:
+          $ref: '#/components/schemas/Profile'
+        settings:
+          $ref: '#/components/schemas/Settings'
+        linked:
+          type: boolean
+        consentAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - profile
+      - settings
+      - linked
+    Note:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+      required:
+      - text
+    Example:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        translation:
+          type: string
+      required:
+      - en
+      - translation
+    Term:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        translation:
+          type: string
+        sense:
+          type: string
+        ipa:
+          type: string
+        pos:
+          type: string
+        topic:
+          type: string
+        examples:
+          type: array
+          items:
+            $ref: '#/components/schemas/Example'
+        accepted:
+          type: array
+          items:
+            type: string
+      required:
+      - en
+      - translation
+      - examples
+    Word:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        term:
+          $ref: '#/components/schemas/Term'
+        stage:
+          type: integer
+        revision:
+          type: integer
+        favorite:
+          type: boolean
+        difficult:
+          type: boolean
+        dueAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - teacher
+          - student
+        lessonIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - id
+      - term
+      - stage
+      - revision
+      - favorite
+      - difficult
+      - createdAt
+      - source
+      - lessonIds
+    Favorite:
+      type: object
+      additionalProperties: false
+      properties:
+        favorite:
+          type: boolean
+      required:
+      - favorite
+    Batch:
+      type: object
+      additionalProperties: false
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Term'
+      required:
+      - studentIds
+      - terms
+    Task:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        dueAt:
+          type: string
+          format: date-time
+        fileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - title
+      - description
+      - fileIds
+    Block:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - summary
+          - takeaways
+          - grammar
+          - mistakes
+          - link
+        text:
+          type: string
+        url:
+          type: string
+      required:
+      - kind
+      - text
+    Content:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        date:
+          type: string
+          format: date
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Block'
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Term'
+        fileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        homework:
+          $ref: '#/components/schemas/Task'
+      required:
+      - title
+      - date
+      - blocks
+      - terms
+      - fileIds
+    Draft:
+      type: object
+      additionalProperties: false
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        content:
+          $ref: '#/components/schemas/Content'
+      required:
+      - studentIds
+      - content
+    Editor:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        publishedVersion:
+          type: integer
+        draft:
+          $ref: '#/components/schemas/Draft'
+      required:
+      - id
+      - version
+      - draft
+    Version:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+      required:
+      - version
+    Lesson:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        content:
+          $ref: '#/components/schemas/Content'
+        wordIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        assignmentId:
+          type: string
+          format: uuid
+      required:
+      - id
+      - version
+      - content
+      - wordIds
+    Start:
+      type: object
+      additionalProperties: false
+      properties:
+        mode:
+          type: string
+          enum:
+          - cards
+          - choice
+          - writing
+          - match
+        scope:
+          type: string
+          enum:
+          - daily
+          - new
+          - difficult
+          - favorites
+          - last
+          - custom
+          - mistakes
+        direction:
+          type: string
+          enum:
+          - en
+          - native
+          - mixed
+        lessonId:
+          type: string
+          format: uuid
+        topic:
+          type: string
+        wordIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        previousId:
+          type: string
+          format: uuid
+        limit:
+          type: integer
+      required:
+      - mode
+      - scope
+      - direction
+    Option:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+      required:
+      - id
+      - text
+    Item:
+      type: object
+      additionalProperties: false
+      properties:
+        position:
+          type: integer
+        prompt:
+          type: string
+        word:
+          $ref: '#/components/schemas/Word'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+      required:
+      - position
+      - prompt
+    Practice:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        total:
+          type: integer
+        completed:
+          type: integer
+        activeSeconds:
+          type: integer
+        next:
+          $ref: '#/components/schemas/Item'
+        finished:
+          type: boolean
+        remembered:
+          type: integer
+        correct:
+          type: integer
+        errors:
+          type: integer
+      required:
+      - id
+      - total
+      - completed
+      - activeSeconds
+      - finished
+      - remembered
+      - correct
+      - errors
+    Answer:
+      type: object
+      additionalProperties: false
+      properties:
+        position:
+          type: integer
+        rating:
+          type: string
+          enum:
+          - again
+          - hard
+          - good
+          - easy
+        optionId:
+          type: string
+          format: uuid
+        text:
+          type: string
+        seconds:
+          type: integer
+      required:
+      - position
+      - seconds
+    Result:
+      type: object
+      additionalProperties: false
+      properties:
+        practice:
+          $ref: '#/components/schemas/Practice'
+        correct:
+          type: boolean
+        solution:
+          type: string
+        stage:
+          type: integer
+        dueAt:
+          type: string
+          format: date-time
+      required:
+      - practice
+    Payload:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+        fileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - fileIds
+    Review:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum:
+          - returned
+          - checked
+        comment:
+          type: string
+        grade:
+          type: string
+      required:
+      - decision
+    Submission:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        attempt:
+          type: integer
+        payload:
+          $ref: '#/components/schemas/Payload'
+        submittedAt:
+          type: string
+          format: date-time
+        review:
+          $ref: '#/components/schemas/Review'
+        reviewedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - attempt
+      - payload
+      - submittedAt
+    Assignment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        lessonId:
+          type: string
+          format: uuid
+        task:
+          $ref: '#/components/schemas/Task'
+        state:
+          type: string
+          enum:
+          - todo
+          - submitted
+          - returned
+          - checked
+        overdue:
+          type: boolean
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Submission'
+      required:
+      - id
+      - studentId
+      - task
+      - state
+      - overdue
+      - submissions
+    Assign:
+      type: object
+      additionalProperties: false
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        task:
+          $ref: '#/components/schemas/Task'
+      required:
+      - studentIds
+      - task
+    Context:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - word
+          - lesson
+          - assignment
+        id:
+          type: string
+          format: uuid
+      required:
+      - kind
+      - id
+    Question:
+      type: object
+      additionalProperties: false
+      properties:
+        category:
+          type: string
+          enum:
+          - vocabulary
+          - grammar
+          - homework
+          - lesson
+          - other
+        context:
+          $ref: '#/components/schemas/Context'
+        payload:
+          $ref: '#/components/schemas/Payload'
+      required:
+      - category
+      - payload
+    Message:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        author:
+          type: string
+          enum:
+          - teacher
+          - student
+        sentAt:
+          type: string
+          format: date-time
+        payload:
+          $ref: '#/components/schemas/Payload'
+      required:
+      - id
+      - author
+      - sentAt
+      - payload
+    Thread:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        category:
+          type: string
+        context:
+          $ref: '#/components/schemas/Context'
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+      required:
+      - id
+      - studentId
+      - category
+      - messages
+    Day:
+      type: object
+      additionalProperties: false
+      properties:
+        date:
+          type: string
+          format: date
+        reviewed:
+          type: integer
+        added:
+          type: integer
+        seconds:
+          type: integer
+        qualified:
+          type: boolean
+      required:
+      - date
+      - reviewed
+      - added
+      - seconds
+      - qualified
+    Stats:
+      type: object
+      additionalProperties: false
+      properties:
+        total:
+          type: integer
+        learned:
+          type: integer
+        difficult:
+          type: integer
+        streak:
+          type: integer
+        bestStreak:
+          type: integer
+        sessions:
+          type: integer
+        correct:
+          type: integer
+        tested:
+          type: integer
+        homeworkDone:
+          type: integer
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/Day'
+      required:
+      - total
+      - learned
+      - difficult
+      - streak
+      - bestStreak
+      - sessions
+      - correct
+      - tested
+      - homeworkDone
+      - days
+    Home:
+      type: object
+      additionalProperties: false
+      properties:
+        student:
+          $ref: '#/components/schemas/Student'
+        stats:
+          $ref: '#/components/schemas/Stats'
+        due:
+          type: integer
+        new:
+          type: integer
+        completedToday:
+          type: integer
+        target:
+          type: integer
+        latest:
+          $ref: '#/components/schemas/Lesson'
+        upcoming:
+          $ref: '#/components/schemas/Assignment'
+      required:
+      - student
+      - stats
+      - due
+      - new
+      - completedToday
+      - target
+    Row:
+      type: object
+      additionalProperties: false
+      properties:
+        student:
+          $ref: '#/components/schemas/Student'
+        stats:
+          $ref: '#/components/schemas/Stats'
+        lastActive:
+          type: string
+          format: date-time
+        overdue:
+          type: integer
+      required:
+      - student
+      - stats
+      - overdue
+    Dashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        pendingReviews:
+          type: integer
+        unanswered:
+          type: integer
+        activeToday:
+          type: integer
+      required:
+      - rows
+      - pendingReviews
+      - unanswered
+      - activeToday
+    FileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        mime:
+          type: string
+        bytes:
+          type: integer
+      required:
+      - name
+      - mime
+      - bytes
+    Upload:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        putUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - putUrl
+      - expiresAt
+    Url:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - url
+      - expiresAt
+    Generate:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        audioId:
+          type: string
+          format: uuid
+        section:
+          type: string
+      required:
+      - studentId
+    Suggest:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        studentId:
+          type: string
+          format: uuid
+      required:
+      - en
+    Delete:
+      type: object
+      additionalProperties: false
+      properties:
+        confirmId:
+          type: string
+          format: uuid
+      required:
+      - confirmId
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
