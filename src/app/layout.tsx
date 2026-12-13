@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Avoid a light flash before settings load: follow the system until the student's theme is known. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var s=JSON.parse(localStorage.getItem('ela:demo:v1')||'null');var th=s&&s.student&&s.student.settings.theme||'auto';if(th==='dark'||(th==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`,
+            __html: `try{var th='auto';if(location.pathname.indexOf('/admin')===0){th=localStorage.getItem('ela:admin:theme')||'auto'}else{var s=JSON.parse(localStorage.getItem('ela:demo:v1')||'null');var me=s&&s.students&&s.students.filter(function(x){return x.id===s.currentStudentId})[0];th=me&&me.settings.theme||'auto'}if(th==='dark'||(th==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`,
           }}
         />
       </head>

@@ -1,12 +1,13 @@
 import { createHttpTransport } from './http';
 import { createMockTransport, mockFiles } from './mock';
 import type { ApiTransport, Payload } from './types';
-import { newId } from './errors';
+import { ApiError, newId } from './errors';
 import { telegramInitData } from '@/lib/telegram';
 
 export const API_MODE: 'mock' | 'http' = process.env.NEXT_PUBLIC_API_MODE === 'http' ? 'http' : 'mock';
 
 let transport: ApiTransport | null = null;
+let teacherTransport: ApiTransport | null = null;
 
 /** The only entry point the UI uses. Switch implementations with NEXT_PUBLIC_API_MODE. */
 export function api(): ApiTransport {
@@ -17,9 +18,25 @@ export function api(): ApiTransport {
   return transport;
 }
 
+/**
+ * Teacher panel entry point. In demo mode the mock answers as the teacher. Teacher sign-in
+ * (Supabase email/password) arrives with the database in stage 3.
+ */
+export function teacherApi(): ApiTransport {
+  teacherTransport ??=
+    API_MODE === 'http'
+      ? {
+          async call() {
+            throw new ApiError(401, { code: 'UNAUTHORIZED', message: 'Teacher sign-in is available from stage 3', requestId: newId() });
+          },
+        }
+      : createMockTransport('teacher');
+  return teacherTransport;
+}
+
 /** POST /files → PUT to the signed URL → POST /files/{id}/complete. */
-export async function uploadFile(file: File): Promise<string> {
-  const upload = await api().call('post_files', {
+export async function uploadFile(file: File, transport: ApiTransport = api()): Promise<string> {
+  const upload = await transport.call('post_files', {
     body: { name: file.name, mime: file.type, bytes: file.size },
     idempotencyKey: newId(),
   });
@@ -29,7 +46,7 @@ export async function uploadFile(file: File): Promise<string> {
     const res = await fetch(upload.putUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
     if (!res.ok) throw new Error('Upload failed');
   }
-  await api().call('post_files_id_complete', { path: { id: upload.id }, idempotencyKey: newId() });
+  await transport.call('post_files_id_complete', { path: { id: upload.id }, idempotencyKey: newId() });
   return upload.id;
 }
 
@@ -40,8 +57,8 @@ export interface ResolvedFile {
 }
 
 /** GET /files/{id} and turn the short-lived URL into something an <img>/<a> can use. */
-export async function resolveFile(id: string): Promise<ResolvedFile> {
-  const { url } = await api().call('get_files_id', { path: { id } });
+export async function resolveFile(id: string, transport: ApiTransport = api()): Promise<ResolvedFile> {
+  const { url } = await transport.call('get_files_id', { path: { id } });
   if (url.startsWith('mock-file://')) {
     const stored = await mockFiles.get(id);
     if (!stored) throw new Error('File not found');

@@ -24,7 +24,7 @@
 
 Next.js (App Router) + TypeScript · Tailwind CSS + shadcn/ui · Motion · Supabase (PostgreSQL, Auth, Storage) · grammY · OpenAI API · Recharts · Vitest + Playwright.
 
-## Запуск (этап 1)
+## Запуск (этапы 1–2)
 
 Нужны Node.js 22 и pnpm 10.
 
@@ -36,7 +36,12 @@ pnpm install
 pnpm dev
 ```
 
-Откройте http://localhost:3000 — приложение откроется на главной ученика. Работает и в обычном браузере (вне Telegram): данные демо-ученика создаются при первом запуске и хранятся в `localStorage` (`ela:demo:v1`), файлы — в IndexedDB. Сбросить демо: **Профиль → Demo tools → Reset demo data**. Там же есть кнопки, которые заменяют преподавателя до этапа 2: принять или вернуть домашку, ответить на вопрос.
+- http://localhost:3000 — приложение ученика (мобильное, открывается и в Telegram, и в обычном браузере).
+- http://localhost:3000/admin — панель преподавателя (под компьютер): Dashboard, Students, Lessons, Vocabulary, Homework, Messages, AI Assistant, Settings.
+
+Демо-данные (4 синтетических ученика: Maksym A2, Anna B1, Ivan A1 и Sofia, которая ещё не подключилась) создаются при первом запуске и хранятся в `localStorage` (`ela:demo:v1`), файлы — в IndexedDB. Ученик и преподаватель работают с одним хранилищем: откройте `/admin` и `/learn` в одном браузере, и опубликованный урок, проверенная домашка или ответ сразу появятся у ученика. Чей аккаунт открывает приложение ученика, выбирается в **/admin/settings → Demo** (заменяет Telegram ID до этапа 4). Там же **Reset demo**.
+
+Вход преподавателя по email/паролю и база данных — этап 3; AI-помощник пока работает офлайн (разбор заметок + небольшой словарь), настоящая модель — этап 8.
 
 ### Проверки
 
@@ -44,19 +49,19 @@ pnpm dev
 |---|---|
 | `pnpm typecheck` | TypeScript в строгом режиме |
 | `pnpm lint` | ESLint (next/core-web-vitals + typescript) |
-| `pnpm test` | Vitest: SRS, нормализация, серия дней, mock API по правилам TECH_SPEC |
+| `pnpm test` | Vitest: SRS, нормализация, серия дней, mock API ученика и преподавателя по правилам TECH_SPEC (публикация, откат, приглашения, удаление данных) |
 | `pnpm build` | Продакшен-сборка Next.js |
-| `pnpm test:e2e` | Playwright: сценарии ученика на мобильном вьюпорте (сначала `pnpm build`) |
+| `pnpm test:e2e` | Playwright: сценарии ученика (мобильный вьюпорт) и преподавателя (десктоп), сначала `pnpm build` |
 | `pnpm gen:api` | Перегенерировать типы и таблицу маршрутов из `contracts/openapi.yaml` |
 
 ### Переключение на настоящий backend
 
 UI ходит в API только через один интерфейс `ApiTransport.call(operationId, …)` (`src/client`). Реализаций две:
 
-- `NEXT_PUBLIC_API_MODE=mock` (по умолчанию) — `src/client/mock`: in-browser сервер, который соблюдает контракт и правила TECH_SPEC (идемпотентность, коды ошибок, очереди, SRS, серия дней);
+- `NEXT_PUBLIC_API_MODE=mock` (по умолчанию) — `src/client/mock`: in-browser сервер для обеих ролей, который соблюдает контракт и правила TECH_SPEC (роли, 404 на чужие ID, идемпотентность, откат при ошибке записи, публикация уроков, очереди, SRS, серия дней);
 - `NEXT_PUBLIC_API_MODE=http` и `NEXT_PUBLIC_API_BASE` — `src/client/http`: openapi-fetch со входом через `POST /auth/telegram` и Bearer-токеном.
 
-Страницы и хуки не меняются.
+Страницы и хуки не меняются. Панель преподавателя ходит через `teacherApi()`; в режиме `http` она заработает после входа преподавателя (этап 3).
 
 ### Структура
 
@@ -64,12 +69,14 @@ UI ходит в API только через один интерфейс `ApiTra
 contracts/openapi.yaml        API-контракт (источник типов)
 scripts/gen-routes.mjs        operationId → метод/путь/роль
 src/client/generated/         сгенерированные типы и маршруты (не править руками)
-src/client/{http,mock}/       два транспорта; mock/seed.ts — демо-данные
-src/client/hooks.ts           React Query: запросы и мутации
+src/client/{http,mock}/       два транспорта; mock/seed*.ts — демо-данные, mock/ai.ts — офлайн-генератор уроков
+src/client/hooks.ts           React Query ученика; teacher-hooks.ts — преподавателя
 src/domain/                   чистая логика: srs, grading, normalization, streak, time
 src/components/ui/            примитивы в стиле shadcn/ui
 src/components/student/       общие компоненты приложения ученика
+src/components/teacher/       компоненты панели: редактор урока, таблица слов, проверка работ, переписка
 src/app/learn/                экраны ученика (home, words, practice, lessons, homework, progress, questions, settings)
+src/app/admin/                панель преподавателя (students, lessons, words, homework, messages, ai, settings)
 tests/unit, tests/e2e         Vitest и Playwright
 ```
 

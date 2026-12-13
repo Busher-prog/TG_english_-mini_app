@@ -1,8 +1,9 @@
 import type { ApiTransport } from '../types';
-import { MockServer, type StateStore } from './server';
-import type { DbState } from './state';
+import { MockServer, type Role, type StateStore } from './server';
+import { SCHEMA_VERSION, type DbState } from './state';
+import { DEMO_STORAGE_KEY } from '../demo';
 
-const STORAGE_KEY = 'ela:demo:v1';
+export const STORAGE_KEY = DEMO_STORAGE_KEY;
 const DB_NAME = 'ela-demo-files';
 
 /** localStorage persistence for the demo (TECH_SPEC: localStorage only in demo mode). */
@@ -12,7 +13,7 @@ export const localStateStore: StateStore = {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as DbState;
-      return parsed.schema === 1 ? parsed : null;
+      return parsed.schema === SCHEMA_VERSION ? parsed : null;
     } catch {
       return null;
     }
@@ -74,18 +75,18 @@ export const mockFiles = {
 let server: MockServer | null = null;
 
 export function getMockServer(): MockServer {
-  server ??= new MockServer({ store: localStateStore, blobs: mockFiles });
+  server ??= new MockServer({ store: localStateStore, blobs: mockFiles, botUsername: process.env.NEXT_PUBLIC_BOT_USERNAME || 'MyLumyBot' });
   return server;
 }
 
 /** Simulated network latency so loading states are visible and exercised. */
 const delay = () => new Promise((r) => setTimeout(r, 120 + Math.random() * 180));
 
-export function createMockTransport(): ApiTransport {
+export function createMockTransport(role: Role = 'student'): ApiTransport {
   return {
     async call(op, args) {
       await delay();
-      return getMockServer().call(op, args);
+      return getMockServer().call(op, args, role);
     },
   };
 }

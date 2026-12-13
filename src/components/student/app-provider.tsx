@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMe } from '@/client/hooks';
+import { DEMO_STORAGE_KEY } from '@/client/demo';
 import type { Settings } from '@/client/types';
 import { DATE_LOCALES, NATIVE_NAMES, translate, type Locale, type MessageKey } from '@/lib/i18n';
 import { initTelegram, syncTelegramColors } from '@/lib/telegram';
@@ -37,6 +38,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
       }),
   );
+  // Demo: the teacher panel in another tab writes to the same storage; show its changes here.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DEMO_STORAGE_KEY) void client.invalidateQueries();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [client]);
   return (
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
