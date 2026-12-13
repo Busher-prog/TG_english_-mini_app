@@ -1,0 +1,61 @@
+import type { components, operations } from './generated/api';
+import type { OperationId } from './generated/routes';
+
+export type { OperationId };
+export type Schemas = components['schemas'];
+
+export type Student = Schemas['Student'];
+export type Profile = Schemas['Profile'];
+export type Settings = Schemas['Settings'];
+export type Home = Schemas['Home'];
+export type Word = Schemas['Word'];
+export type Term = Schemas['Term'];
+export type Example = Schemas['Example'];
+export type Lesson = Schemas['Lesson'];
+export type Content = Schemas['Content'];
+export type Block = Schemas['Block'];
+export type Task = Schemas['Task'];
+export type Start = Schemas['Start'];
+export type Practice = Schemas['Practice'];
+export type Item = Schemas['Item'];
+export type Option = Schemas['Option'];
+export type Answer = Schemas['Answer'];
+export type Result = Schemas['Result'];
+export type Stats = Schemas['Stats'];
+export type Day = Schemas['Day'];
+export type Assignment = Schemas['Assignment'];
+export type Submission = Schemas['Submission'];
+export type Review = Schemas['Review'];
+export type Payload = Schemas['Payload'];
+export type Thread = Schemas['Thread'];
+export type Message = Schemas['Message'];
+export type Question = Schemas['Question'];
+export type Context = Schemas['Context'];
+export type ApiErrorBody = Schemas['Error'];
+
+type JsonOf<T> = T extends { content: { 'application/json': infer B } } ? B : never;
+type Op<K extends OperationId> = operations[K];
+
+export type RequestBody<K extends OperationId> = JsonOf<NonNullable<Op<K>['requestBody']>>;
+export type ResponseBody<K extends OperationId> = JsonOf<Op<K>['responses'][200]>;
+export type PathParams<K extends OperationId> = NonNullable<Op<K>['parameters']['path']>;
+export type QueryParams<K extends OperationId> = NonNullable<Op<K>['parameters']['query']>;
+
+/** Arguments of one contract operation. Header parameters are passed as dedicated fields. */
+export interface CallArgs<K extends OperationId> {
+  path?: PathParams<K>;
+  query?: QueryParams<K>;
+  body?: RequestBody<K>;
+  /** Idempotency-Key header. Generate one UUID per user action. */
+  idempotencyKey?: string;
+  /** X-Version header (teacher lesson editing). */
+  version?: number;
+}
+
+/**
+ * The single seam between UI and backend. Both the HTTP client and the
+ * localStorage mock implement it, keyed by the OpenAPI operationId.
+ */
+export interface ApiTransport {
+  call<K extends OperationId>(op: K, args?: CallArgs<K>): Promise<ResponseBody<K>>;
+}
