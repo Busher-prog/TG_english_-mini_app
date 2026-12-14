@@ -3,34 +3,16 @@ import { schedule, type Rating } from '@/domain/srs';
 import { addDays, localDate } from '@/domain/time';
 import type { Content, Term } from '../types';
 import { SEED_LESSONS } from './data';
-import { DEFAULT_SETTINGS, type DbAnswer, type DbAssignment, type DbLesson, type DbPractice, type DbState, type DbThread, type DbWord } from './state';
+import { seedExtraStudents } from './seed-extra';
+import { eveningOf, mulberry32, seedId } from './seed-utils';
+import { DEFAULT_SETTINGS, SCHEMA_VERSION, type DbAnswer, type DbAssignment, type DbLesson, type DbPractice, type DbState, type DbThread, type DbWord } from './state';
 
 export const DEMO_STUDENT_ID = '7d0c2a8e-4b1f-4c3e-9a51-2f6b8d9e0a11';
 const TZ = 'Europe/Kyiv';
+const M = DEMO_STUDENT_ID;
 const DAY = 86_400_000;
 
-/** Deterministic PRNG so the demo looks the same on every first launch. */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Deterministic UUID v4-shaped ids for seed rows. */
-function seedId(rand: () => number): string {
-  const hex = Array.from({ length: 32 }, () => Math.floor(rand() * 16).toString(16)).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}
-
-/** An instant in the local evening of a given local date (Kyiv is UTC+2/+3). */
-function eveningOf(date: string, minutes: number): string {
-  return new Date(new Date(`${date}T15:00:00Z`).getTime() + minutes * 60_000).toISOString();
-}
+export { mulberry32 };
 
 /** Target stage per word for each lesson; the history below is generated to land on these. */
 const TARGET_STAGES: number[][] = [
@@ -78,6 +60,7 @@ export function createSeed(now: Date): DbState {
       const id = seedId(rand);
       words.push({
         id,
+        studentId: M,
         term,
         normalized: normalize(term.en),
         sense: '',
@@ -105,6 +88,7 @@ export function createSeed(now: Date): DbState {
       };
       assignments.push({
         id: assignmentId,
+        studentId: M,
         lessonId,
         task: homework,
         state: 'todo',
@@ -113,20 +97,24 @@ export function createSeed(now: Date): DbState {
       });
     }
 
+    const content: Content = {
+      title: seed.title,
+      date,
+      blocks: seed.blocks.map((b) => ({ kind: b.kind, text: b.text, ...(b.url ? { url: b.url } : {}) })),
+      terms,
+      fileIds: [],
+      ...(homework ? { homework } : {}),
+    };
     lessons.push({
       id: lessonId,
       version: 1,
+      publishedVersion: 1,
+      draft: { studentIds: [M], content: structuredClone(content) },
+      published: content,
+      recipients: [M],
+      createdAt: publishedAt,
+      updatedAt: publishedAt,
       publishedAt,
-      wordIds: ids,
-      ...(assignmentId ? { assignmentId } : {}),
-      content: {
-        title: seed.title,
-        date,
-        blocks: seed.blocks.map((b) => ({ kind: b.kind, text: b.text, ...(b.url ? { url: b.url } : {}) })),
-        terms,
-        fileIds: [],
-        ...(homework ? { homework } : {}),
-      },
     });
   });
 
@@ -159,15 +147,16 @@ export function createSeed(now: Date): DbState {
       if (typeof outcome === 'string') {
         if (outcome === 'good' || outcome === 'easy') remembered++;
         else errors++;
-        answers.push({ id: seedId(rand), practiceId, position, wordId: w.id, mode, scope: 'daily', at, seconds: s, rating: outcome });
+        answers.push({ id: seedId(rand), studentId: M, practiceId, position, wordId: w.id, mode, scope: 'daily', at, seconds: s, rating: outcome });
       } else {
         if (outcome) correct++;
         else errors++;
-        answers.push({ id: seedId(rand), practiceId, position, wordId: w.id, mode, scope: 'custom', at, seconds: s, correct: outcome });
+        answers.push({ id: seedId(rand), studentId: M, practiceId, position, wordId: w.id, mode, scope: 'custom', at, seconds: s, correct: outcome });
       }
     });
     practices.push({
       id: practiceId,
+      studentId: M,
       start: { mode, scope: mode === 'cards' ? 'daily' : 'custom', direction: 'mixed', limit: count },
       createdAt,
       finishedAt: new Date(new Date(createdAt).getTime() + seconds * 1000).toISOString(),
@@ -202,6 +191,7 @@ export function createSeed(now: Date): DbState {
       const date = addDays(today, i < 3 ? -2 : -1);
       answers.push({
         id: seedId(rand),
+        studentId: M,
         practiceId: practices[practices.length - 1]!.id,
         position: 100 + i,
         wordId: w.id,
@@ -242,7 +232,7 @@ export function createSeed(now: Date): DbState {
 
   // --- Homework states ---------------------------------------------------------------------
   const first = assignments[0]!;
-  const firstLessonDate = lessons[0]!.content.date;
+  const firstLessonDate = lessons[0]!.published!.date;
   first.state = 'checked';
   first.submissions = [
     {
@@ -264,6 +254,7 @@ export function createSeed(now: Date): DbState {
   const threads: DbThread[] = [
     {
       id: seedId(rand),
+      studentId: M,
       category: 'vocabulary',
       context: { kind: 'word', id: achieve.id },
       createdAt: askedAt,
@@ -282,26 +273,31 @@ export function createSeed(now: Date): DbState {
     },
   ];
 
-  return {
-    schema: 1,
-    seededAt: now.toISOString(),
-    student: {
-      id: DEMO_STUDENT_ID,
-      profile: {
-        firstName: 'Maksym',
-        lastName: 'Kovalenko',
-        age: 12,
-        level: 'A2',
-        native: 'uk',
-        ui: 'en',
-        timezone: TZ,
-        dailyLimit: 10,
-        active: true,
-      },
-      settings: { ...DEFAULT_SETTINGS },
-      linked: true,
-      consentAt: eveningOf(addDays(today, -30), 0),
+  const maksym: DbState['students'][number] = {
+    id: DEMO_STUDENT_ID,
+    profile: {
+      firstName: 'Maksym',
+      lastName: 'Kovalenko',
+      age: 12,
+      level: 'A2',
+      native: 'uk',
+      ui: 'en',
+      timezone: TZ,
+      dailyLimit: 10,
+      active: true,
     },
+    settings: { ...DEFAULT_SETTINGS },
+    linked: true,
+    consentAt: eveningOf(addDays(today, -30), 0),
+    notes: 'Loves football and comics. Often forgets -s with he / she / it.\nNext lesson: Present Perfect vs Past Simple.',
+    createdAt: eveningOf(addDays(today, -31), 0),
+  };
+
+  const state: DbState = {
+    schema: SCHEMA_VERSION,
+    seededAt: now.toISOString(),
+    students: [maksym],
+    currentStudentId: DEMO_STUDENT_ID,
     words,
     lessons,
     assignments,
@@ -311,4 +307,6 @@ export function createSeed(now: Date): DbState {
     files: [],
     requests: {},
   };
+  seedExtraStudents(state, now);
+  return state;
 }

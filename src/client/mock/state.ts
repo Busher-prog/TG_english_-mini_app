@@ -1,4 +1,4 @@
-import type { Content, Context, Message, Settings, Start, Student, Submission, Task, Term } from '../types';
+import type { Content, Context, Draft, Message, Profile, Settings, Start, Submission, Task, Term } from '../types';
 import type { Rating } from '@/domain/srs';
 
 /**
@@ -6,8 +6,23 @@ import type { Rating } from '@/domain/srs';
  * the handlers read like the future server services. Never serialized to the UI directly.
  */
 
+export interface DbStudent {
+  id: string;
+  profile: Profile;
+  settings: Settings;
+  linked: boolean;
+  consentAt?: string;
+  /** Private teacher notes: never serialized to student DTOs. */
+  notes: string;
+  createdAt: string;
+  /** Open invite. The real server keeps only a SHA-256 of the token. */
+  invite?: { token: string; expiresAt: string };
+}
+
 export interface DbWord {
   id: string;
+  /** Owner: words are personal (TECH_SPEC: lesson_words links lessons to personal words). */
+  studentId: string;
   term: Term;
   normalized: string;
   sense: string;
@@ -22,15 +37,22 @@ export interface DbWord {
 
 export interface DbLesson {
   id: string;
+  /** Draft version, increased by every PUT. */
   version: number;
-  content: Content;
-  wordIds: string[];
-  assignmentId?: string;
-  publishedAt: string;
+  draft: Draft;
+  publishedVersion?: number;
+  /** Snapshot students see; drafts are never shown to them. */
+  published?: Content;
+  /** Fixed after the first publish. */
+  recipients: string[];
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
 }
 
 export interface DbAssignment {
   id: string;
+  studentId: string;
   lessonId?: string;
   task: Task;
   state: 'todo' | 'submitted' | 'returned' | 'checked';
@@ -40,6 +62,7 @@ export interface DbAssignment {
 
 export interface DbThread {
   id: string;
+  studentId: string;
   category: string;
   context?: Context;
   messages: Message[];
@@ -70,6 +93,7 @@ export interface QueueItem {
 
 export interface DbPractice {
   id: string;
+  studentId: string;
   start: Start;
   createdAt: string;
   finishedAt?: string;
@@ -86,6 +110,7 @@ export interface DbPractice {
 
 export interface DbAnswer {
   id: string;
+  studentId: string;
   practiceId: string;
   position: number;
   wordId: string;
@@ -112,10 +137,14 @@ export interface DbIdempotency {
   at: string;
 }
 
+export const SCHEMA_VERSION = 2;
+
 export interface DbState {
-  schema: 1;
+  schema: typeof SCHEMA_VERSION;
   seededAt: string;
-  student: Student;
+  students: DbStudent[];
+  /** Demo only: the student the Mini App acts as (stands in for the Telegram session). */
+  currentStudentId: string | null;
   words: DbWord[];
   lessons: DbLesson[];
   assignments: DbAssignment[];

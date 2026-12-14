@@ -211,6 +211,17 @@ export const SEED_LESSONS: SeedLesson[] = [
  * Unknown words fall back to manual input, as the spec requires when AI is unavailable.
  */
 export const GLOSSARY: Record<string, { ipa: string; pos: string; uk: string; ru: string; example: string; uk_ex: string; ru_ex: string }> = {
+  achieve: { ipa: '/əˈtʃiːv/', pos: 'verb', uk: 'досягати', ru: 'достигать', example: 'She achieved her goal.', uk_ex: 'Вона досягла своєї мети.', ru_ex: 'Она достигла своей цели.' },
+  improve: { ipa: '/ɪmˈpruːv/', pos: 'verb', uk: 'покращувати', ru: 'улучшать', example: 'I want to improve my English.', uk_ex: 'Я хочу покращити свою англійську.', ru_ex: 'Я хочу улучшить свой английский.' },
+  discover: { ipa: '/dɪˈskʌvə/', pos: 'verb', uk: 'відкривати, виявляти', ru: 'открывать, обнаруживать', example: 'We discovered a small cave.', uk_ex: 'Ми знайшли маленьку печеру.', ru_ex: 'Мы обнаружили маленькую пещеру.' },
+  experience: { ipa: '/ɪkˈspɪəriəns/', pos: 'noun', uk: 'досвід, враження', ru: 'опыт, впечатление', example: 'It was a great experience.', uk_ex: 'Це був чудовий досвід.', ru_ex: 'Это был отличный опыт.' },
+  'look forward to': { ipa: '/lʊk ˈfɔːwəd tə/', pos: 'phrase', uk: 'з нетерпінням чекати', ru: 'с нетерпением ждать', example: 'I look forward to the holidays.', uk_ex: 'Я з нетерпінням чекаю канікул.', ru_ex: 'Я с нетерпением жду каникул.' },
+  'take care of': { ipa: '/teɪk keər əv/', pos: 'phrase', uk: 'піклуватися про', ru: 'заботиться о', example: 'I take care of my little brother.', uk_ex: 'Я піклуюся про молодшого брата.', ru_ex: 'Я забочусь о младшем брате.' },
+  already: { ipa: '/ɔːlˈredi/', pos: 'adverb', uk: 'вже', ru: 'уже', example: 'I have already finished.', uk_ex: 'Я вже закінчив.', ru_ex: 'Я уже закончил.' },
+  yet: { ipa: '/jet/', pos: 'adverb', uk: 'ще (не); вже (у питаннях)', ru: 'ещё (не); уже (в вопросах)', example: 'Have you eaten yet?', uk_ex: 'Ти вже поїв?', ru_ex: 'Ты уже поел?' },
+  recently: { ipa: '/ˈriːsntli/', pos: 'adverb', uk: 'нещодавно', ru: 'недавно', example: 'I have recently moved.', uk_ex: 'Я нещодавно переїхав.', ru_ex: 'Я недавно переехал.' },
+  abroad: { ipa: '/əˈbrɔːd/', pos: 'adverb', uk: 'за кордоном', ru: 'за границей', example: 'Have you ever been abroad?', uk_ex: 'Ти колись був за кордоном?', ru_ex: 'Ты когда-нибудь был за границей?' },
+  reach: { ipa: '/riːtʃ/', pos: 'verb', uk: 'досягати, діставатися', ru: 'достигать, добираться', example: 'We reached the top.', uk_ex: 'Ми дісталися вершини.', ru_ex: 'Мы добрались до вершины.' },
   adventure: { ipa: '/ədˈventʃə/', pos: 'noun', uk: 'пригода', ru: 'приключение', example: 'Our trip was a real adventure.', uk_ex: 'Наша подорож була справжньою пригодою.', ru_ex: 'Наша поездка была настоящим приключением.' },
   brave: { ipa: '/breɪv/', pos: 'adjective', uk: 'хоробрий', ru: 'храбрый', example: 'The firefighter was very brave.', uk_ex: 'Пожежник був дуже хоробрий.', ru_ex: 'Пожарный был очень храбрым.' },
   borrow: { ipa: '/ˈbɒrəʊ/', pos: 'verb', uk: 'позичати (у когось)', ru: 'брать взаймы', example: 'Can I borrow your pen?', uk_ex: 'Можна позичити твою ручку?', ru_ex: 'Можно одолжить твою ручку?' },
