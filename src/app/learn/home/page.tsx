@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { motion } from 'motion/react';
-import { ArrowRight, BarChart3, BookOpenText, CalendarClock, Flame, GraduationCap, House, Layers, Loader2, MessageCircleQuestion, PartyPopper, Settings } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpenText, CalendarClock, Flame, GraduationCap, House, Layers, Loader2, MessageCircleQuestion, Settings } from 'lucide-react';
 import { useHome } from '@/client/hooks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useApp } from '@/components/student/app-provider';
 import { SectionTitle } from '@/components/student/page-header';
@@ -15,6 +14,7 @@ import { ErrorState } from '@/components/student/states';
 import { useLaunchPractice } from '@/components/student/use-launch';
 import { useLessonNumbers } from '@/components/student/use-lesson-numbers';
 import { HomeworkStatus } from '@/components/student/homework-status';
+import { LumiHeroCard } from '@/components/student/lumi/lumi-hero-card';
 import { formatDate, formatDay } from '@/lib/format';
 
 export default function HomePage() {
@@ -29,8 +29,6 @@ export default function HomePage() {
   const h = home.data;
   const p = h.student.profile;
   const remaining = h.due + h.new;
-  const minutes = Math.max(1, Math.round((h.due * 8 + h.new * 15) / 60));
-  const pct = h.target ? (h.completedToday / h.target) * 100 : 100;
   const latest = h.latest;
 
   return (
@@ -59,47 +57,20 @@ export default function HomePage() {
       </header>
 
       <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-        <div className="relative overflow-hidden rounded-[28px] bg-primary p-6 text-white shadow-[0_20px_40px_-20px_var(--primary)]">
-          <div className="pointer-events-none absolute -top-16 -right-10 size-48 rounded-full bg-white/10" />
-          <div className="pointer-events-none absolute -right-16 -bottom-24 size-56 rounded-full bg-white/5" />
+        <LumiHeroCard studentId={h.student.id} alt={t('home.lumi')}>
           {remaining > 0 ? (
-            <>
-              <p className="text-sm font-medium text-white/75">{t('nav.practice')}</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight">{t('home.ready')}</h2>
-              <ul className="mt-4 space-y-1.5 text-[15px] text-white/90">
-                {h.due > 0 && <li data-testid="due-count">🔁 {t('home.toReview', { n: h.due })}</li>}
-                {h.new > 0 && <li data-testid="new-count">✨ {t('home.newToLearn', { n: h.new })}</li>}
-                <li>⏱ {t('home.minutes', { n: minutes })}</li>
-              </ul>
-              <Button
-                size="lg"
-                className="mt-5 w-full bg-white text-primary shadow-none hover:bg-white/95"
-                disabled={pending}
-                onClick={() => launch({ mode: 'cards', scope: 'daily' })}
-              >
-                {pending ? <Loader2 className="animate-spin" /> : null}
-                {t('home.start')}
-                <ArrowRight />
-              </Button>
-            </>
+            <button type="button" className={startButton} disabled={pending} onClick={() => launch({ mode: 'cards', scope: 'daily' })}>
+              {pending ? <Loader2 className="size-5 animate-spin" /> : null}
+              {t('home.start')}
+              <ArrowRight className="size-5" />
+            </button>
           ) : (
-            <div className="py-2">
-              <PartyPopper className="mb-3 size-9" />
-              <h2 className="text-2xl font-bold tracking-tight">{t('home.allDone')}</h2>
-              <p className="mt-1 text-[15px] text-white/80">{t('home.allDoneHint')}</p>
-              <Button asChild size="lg" className="mt-5 w-full bg-white text-primary shadow-none hover:bg-white/95">
-                <Link href="/learn/practice">{t('nav.practice')}</Link>
-              </Button>
-            </div>
+            <Link href="/learn/practice" className={startButton}>
+              {t('home.start')}
+              <ArrowRight className="size-5" />
+            </Link>
           )}
-          <div className="mt-5">
-            <div className="mb-1.5 flex justify-between text-xs font-medium text-white/75">
-              <span>{t('home.dailyGoal', { done: h.completedToday, target: h.target })}</span>
-              <span>{Math.round(pct)}%</span>
-            </div>
-            <Progress value={pct} className="h-2 bg-white/20" indicatorClassName="bg-white" aria-label={t('home.dailyGoal', { done: h.completedToday, target: h.target })} />
-          </div>
-        </div>
+        </LumiHeroCard>
       </motion.section>
 
       <section>
@@ -162,6 +133,9 @@ export default function HomePage() {
   );
 }
 
+const startButton =
+  'flex h-[52px] w-full items-center justify-center gap-2 rounded-[26px] bg-white px-5 text-[17px] font-semibold text-[#635BFF] shadow-[0_6px_18px_-6px_rgba(20,16,60,0.35)] transition-transform duration-150 ease-out select-none active:scale-[0.97] disabled:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+
 function QuickAction({ href, icon: Icon, label, tone }: { href: string; icon: typeof Layers; label: string; tone: string }) {
   return (
     <Link href={href} className="flex flex-col items-center gap-2 rounded-3xl border border-border/70 bg-card px-2 py-4 text-center transition-transform active:scale-95">
@@ -183,7 +157,7 @@ function HomeSkeleton() {
           <Skeleton className="h-4 w-28" />
         </div>
       </div>
-      <Skeleton className="h-72 rounded-[28px]" />
+      <Skeleton className="aspect-square w-full rounded-[28px]" />
       <div className="grid grid-cols-3 gap-3">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="h-24 rounded-3xl" />
