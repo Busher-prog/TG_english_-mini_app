@@ -10,7 +10,8 @@ export function supabaseUrl(): string {
 }
 
 export function supabasePublicKey(): string {
-  return process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+  const e = process.env;
+  return e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || e.NEXT_PUBLIC_SUPABASE_ANON_KEY || e.SUPABASE_PUBLISHABLE_KEY || e.SUPABASE_ANON_KEY || '';
 }
 
 /** Local end-to-end tests sign in with a cookie instead of Supabase. Never active on Vercel. */
