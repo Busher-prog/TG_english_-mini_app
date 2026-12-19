@@ -168,36 +168,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-    post:
-      operationId: post_words
-      tags:
-      - student
-      parameters:
-      - name: Idempotency-Key
-        in: header
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Word'
-        default:
-          description: 400, 401, 403, 404, 409, 422, 429, 503
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Term'
   /words/{id}:
     get:
       operationId: get_words_id
@@ -819,6 +789,160 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Invite'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/status:
+    put:
+      operationId: put_teacher_students_id_status
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChange'
+  /teacher/groups:
+    get:
+      operationId: get_teacher_groups
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_groups
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupInput'
+  /teacher/groups/{id}:
+    put:
+      operationId: put_teacher_groups_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupInput'
+    delete:
+      operationId: delete_teacher_groups_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
         default:
           description: 400, 401, 403, 404, 409, 422, 429, 503
           content:
@@ -1466,7 +1590,7 @@ paths:
     post:
       operationId: post_ai_term
       tags:
-      - both
+      - teacher
       parameters:
       - name: Idempotency-Key
         in: header
@@ -1746,6 +1870,62 @@ components:
       - theme
       - autoplay
       - hideExample
+    StudentStatus:
+      type: string
+      enum:
+      - not_invited
+      - invited
+      - connected
+      - paused
+      - archived
+    StatusChange:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - archived
+      required:
+      - status
+    Group:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - studentIds
+      - createdAt
+    GroupInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - name
+      - studentIds
     Student:
       type: object
       additionalProperties: false
@@ -1762,11 +1942,27 @@ components:
         consentAt:
           type: string
           format: date-time
+        status:
+          $ref: '#/components/schemas/StudentStatus'
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        inviteExpiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
       required:
       - id
       - profile
       - settings
       - linked
+      - status
+      - groupIds
+      - createdAt
     Note:
       type: object
       additionalProperties: false

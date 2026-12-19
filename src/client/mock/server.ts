@@ -3,6 +3,8 @@ import { normalize, normalizeAnswer } from '@/domain/normalization';
 import { isDifficult, isRemembered, REQUEUE_DELAY_MS, schedule, statusOf, type Rating } from '@/domain/srs';
 import { bestStreak, currentStreak, qualifies } from '@/domain/streak';
 import { addDays, isValidTime, localDate } from '@/domain/time';
+import { GROUP_NAME_MAX, STATUS_CHANGES, studentStatus } from '@/domain/student-status';
+import { checkGroupInput, checkProfile, defaultSettingsFor as DEFAULT_SETTINGS_FOR } from '@/domain/profile';
 import { routes, type OperationId } from '../generated/routes';
 import { ApiError, newId } from '../errors';
 import type {
@@ -12,6 +14,7 @@ import type {
   Day,
   Draft,
   Editor,
+  Group,
   Home,
   Item,
   Lesson,
@@ -31,7 +34,7 @@ import type {
 } from '../types';
 import { generateLesson, lookupTerm } from './ai';
 import { createSeed } from './seed';
-import { DEFAULT_SETTINGS, SCHEMA_VERSION, type DbAssignment, type DbLesson, type DbPractice, type DbState, type DbStudent, type DbWord, type QueueItem, type QueueKind } from './state';
+import { SCHEMA_VERSION, type DbAssignment, type DbGroup, type DbLesson, type DbPractice, type DbState, type DbStudent, type DbWord, type QueueItem, type QueueKind } from './state';
 
 export interface StateStore {
   load(): DbState | null;
@@ -60,7 +63,6 @@ const FILE_MIMES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'audio
 const IDEMPOTENCY_TTL_MS = 24 * 3_600_000;
 const INVITE_TTL_MS = 24 * 3_600_000;
 const MAX_BATCH = 200;
-const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 const BLOCK_KINDS = ['summary', 'takeaways', 'grammar', 'mistakes', 'link'] as const;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Responses that must not be kept in the idempotency cache (TECH_SPEC: open invites). */
@@ -279,13 +281,30 @@ export class MockServer {
   }
 
   private studentDto(s: DbStudent): Student {
+    const now = this.now();
+    const invite = s.invite && new Date(s.invite.expiresAt) > now ? s.invite.expiresAt : undefined;
     return {
       id: s.id,
       profile: structuredClone(s.profile),
       settings: structuredClone(s.settings),
       linked: s.linked,
       ...(s.consentAt ? { consentAt: s.consentAt } : {}),
+      status: studentStatus({ archived: Boolean(s.archived), active: s.profile.active, linked: s.linked, inviteExpiresAt: invite, now }),
+      groupIds: this.state.groups.filter((g) => g.studentIds.includes(s.id)).map((g) => g.id),
+      ...(invite && !s.linked ? { inviteExpiresAt: invite } : {}),
+      createdAt: s.createdAt,
     };
+  }
+
+  private groupDto(g: DbGroup): Group {
+    return { id: g.id, name: g.name, studentIds: [...g.studentIds], createdAt: g.createdAt };
+  }
+
+  private checkGroup(body: { name?: unknown; studentIds?: unknown } | undefined, except?: string): { name: string; studentIds: string[] } {
+    const g = checkGroupInput(body, GROUP_NAME_MAX);
+    if (this.state.groups.some((x) => x.id !== except && x.name.toLowerCase() === g.name.toLowerCase())) throw fail(409, 'DUPLICATE', 'A group with this name already exists');
+    for (const id of g.studentIds) this.studentById(id);
+    return g;
   }
 
   private get tz(): string {
@@ -764,27 +783,7 @@ export class MockServer {
   }
 
   private checkProfile(p: Profile | undefined): Profile {
-    if (!p || typeof p !== 'object') throw fail(400, 'BAD_JSON', 'Body is required');
-    const firstName = typeof p.firstName === 'string' ? p.firstName.trim() : '';
-    const lastName = typeof p.lastName === 'string' ? p.lastName.trim() : '';
-    if (!firstName || firstName.length > 60 || lastName.length > 60) throw fail(422, 'VALIDATION', 'First name is required (up to 60 characters)');
-    if (p.age !== undefined && (!Number.isInteger(p.age) || p.age < 4 || p.age > 99)) throw fail(422, 'VALIDATION', 'Age must be 4–99');
-    if (!LEVELS.includes(p.level)) throw fail(422, 'VALIDATION', 'Unknown level');
-    if (!['uk', 'ru'].includes(p.native) || !['uk', 'ru', 'en'].includes(p.ui)) throw fail(422, 'VALIDATION', 'Unknown language');
-    if (!isTimeZone(p.timezone)) throw fail(422, 'VALIDATION', 'Unknown time zone');
-    if (!Number.isInteger(p.dailyLimit) || p.dailyLimit < 1 || p.dailyLimit > 100) throw fail(422, 'VALIDATION', 'Daily limit must be 1–100');
-    if (typeof p.active !== 'boolean') throw fail(422, 'VALIDATION', 'active must be boolean');
-    return {
-      firstName,
-      ...(lastName ? { lastName } : {}),
-      ...(p.age !== undefined ? { age: p.age } : {}),
-      level: p.level,
-      native: p.native,
-      ui: p.ui,
-      timezone: p.timezone,
-      dailyLimit: p.dailyLimit,
-      active: p.active,
-    };
+    return checkProfile(p);
   }
 
   private checkFiles(ids: unknown): string[] {
@@ -946,6 +945,7 @@ export class MockServer {
     const s = this.studentById(id);
     const st = this.state;
     st.students = st.students.filter((x) => x !== s);
+    for (const g of st.groups) g.studentIds = g.studentIds.filter((x) => x !== id);
     st.words = st.words.filter((w) => w.studentId !== id);
     st.answers = st.answers.filter((a) => a.studentId !== id);
     st.practices = st.practices.filter((p) => p.studentId !== id);
@@ -1049,30 +1049,6 @@ export class MockServer {
       }),
 
       get_words: h<'get_words'>(({ query }) => pageOf(this.queryWords(query), query).map((w) => this.wordDto(w))),
-
-      post_words: h<'post_words'>(({ body }) => {
-        const term = this.checkTerm(body);
-        const normalized = normalize(term.en);
-        const sense = term.sense ?? '';
-        if (this.words().some((w) => w.normalized === normalized && w.sense === sense)) {
-          throw fail(409, 'DUPLICATE', 'This word is already in your dictionary');
-        }
-        const w: DbWord = {
-          id: newId(),
-          studentId: this.sid,
-          term,
-          normalized,
-          sense,
-          stage: 0,
-          revision: 0,
-          favorite: false,
-          createdAt: this.now().toISOString(),
-          source: 'student',
-          lessonIds: [],
-        };
-        this.state.words.push(w);
-        return this.wordDto(w);
-      }),
 
       get_words_id: h<'get_words_id'>(({ path }) => this.wordDto(this.findWord(path?.id))),
 
@@ -1239,8 +1215,43 @@ export class MockServer {
         return { ok: true };
       }),
 
+      put_teacher_students_id_status: h<'put_teacher_students_id_status'>(({ path, body }) => {
+        const s = this.studentById(path?.id);
+        const next = body?.status;
+        if (!next || !STATUS_CHANGES.includes(next)) throw fail(422, 'VALIDATION', 'status must be active, paused or archived');
+        s.archived = next === 'archived';
+        s.profile.active = next === 'active';
+        if (next === 'archived') delete s.invite;
+        return this.studentDto(s);
+      }),
+
+      get_teacher_groups: h<'get_teacher_groups'>(() =>
+        [...this.state.groups].sort((a, b) => a.name.localeCompare(b.name)).map((g) => this.groupDto(g)),
+      ),
+
+      post_teacher_groups: h<'post_teacher_groups'>(({ body }) => {
+        const g: DbGroup = { id: newId(), ...this.checkGroup(body), createdAt: this.now().toISOString() };
+        this.state.groups.push(g);
+        return this.groupDto(g);
+      }),
+
+      put_teacher_groups_id: h<'put_teacher_groups_id'>(({ path, body }) => {
+        const g = this.state.groups.find((x) => x.id === path?.id);
+        if (!g) throw fail(404, 'NOT_FOUND', 'Group not found');
+        Object.assign(g, this.checkGroup(body, g.id));
+        return this.groupDto(g);
+      }),
+
+      delete_teacher_groups_id: h<'delete_teacher_groups_id'>(({ path }) => {
+        const before = this.state.groups.length;
+        this.state.groups = this.state.groups.filter((x) => x.id !== path?.id);
+        if (this.state.groups.length === before) throw fail(404, 'NOT_FOUND', 'Group not found');
+        return { ok: true };
+      }),
+
       post_teacher_students_id_invite: h<'post_teacher_students_id_invite'>(({ path }) => {
         const s = this.studentById(path?.id);
+        if (s.archived) throw fail(409, 'ARCHIVED', 'Restore the profile from the archive first');
         if (s.linked) throw fail(409, 'ALREADY_LINKED', 'This student is already connected to Telegram');
         if (!s.profile.active) throw fail(409, 'INACTIVE', 'Activate the profile first');
         const token = this.inviteToken();
@@ -1404,11 +1415,8 @@ export class MockServer {
 
       post_ai_term: h<'post_ai_term'>(({ body }) => {
         if (!body || typeof body.en !== 'string' || !body.en.trim()) throw fail(422, 'VALIDATION', 'en is required');
-        if (this.role === 'student' && body.studentId !== undefined) throw fail(403, 'FORBIDDEN', 'studentId is allowed for teachers only');
-        if (this.role === 'teacher') {
-          if (!body.studentId) throw fail(422, 'VALIDATION', 'studentId is required');
-          this.sid = this.studentById(body.studentId).id;
-        }
+        if (!body.studentId) throw fail(422, 'VALIDATION', 'studentId is required');
+        this.sid = this.studentById(body.studentId).id;
         const key = normalize(body.en);
         const known = this.words().find((w) => w.normalized === key);
         if (known) return { ...structuredClone(known.term), topic: known.term.topic ?? '' };
@@ -1452,18 +1460,4 @@ export class MockServer {
 
 export function fail(status: number, code: string, message: string): ApiError {
   return new ApiError(status, { code, message, requestId: newId() });
-}
-
-function isTimeZone(tz: unknown): tz is string {
-  if (typeof tz !== 'string' || !tz) return false;
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function DEFAULT_SETTINGS_FOR(profile: Profile): Settings {
-  return { ...DEFAULT_SETTINGS, ui: profile.ui };
 }

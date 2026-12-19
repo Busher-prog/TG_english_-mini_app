@@ -9,7 +9,8 @@
 | Путь | Назначение |
 |---|---|
 | src/app/learn/{home,words,practice,lessons,homework,progress,questions,settings} | Мобильный интерфейс ученика |
-| src/app/admin/{students,lessons,words,homework,messages,ai,settings} | Кабинет преподавателя, обзор на /admin |
+| src/app/teacher/{login,(cabinet)/…} | Кабинет Lumi Teacher на настоящей БД, вход через Supabase Auth |
+| src/app/admin/{students,lessons,words,homework,messages,ai,settings} | Демо кабинета на синтетических данных (mock) |
 | src/app/api/v1/**/route.ts | Тонкие обработчики по OpenAPI, Node runtime |
 | src/app/api/telegram/webhook/route.ts | Входящие события Telegram |
 | src/components/{ui,student,teacher} | Общие элементы и компоненты ролей |
@@ -33,6 +34,15 @@
 3. POST /auth/telegram принимает исходную строку initData. На сервере проверяй подпись проверенной библиотекой, auth_date в пределах 5 минут и связь с активным профилем. Выдай случайный непрозрачный bearer на 60 минут, храни хеш, клиент держит токен в памяти. При истечении запроси свежий запуск. Блокировка ученика отзывает сессии.
 4. В OpenAPI теги student, teacher и both определяют роль. Ученик всегда определяется из сессии. Для /ai/term studentId разрешён только учителю и для него обязателен. Учитель ограничен teacher_id из авторизации. На каждом вложенном объекте проверяй всю цепочку владения, включая ссылки в JSON. При чужом ID возвращай 404. notes никогда не сериализуются в ученический DTO. Не отдавай ученику Draft, studentIds, внутренние ключи файлов или список получателей.
 5. Схема learning закрыта для клиентов. Выполни миграцию от владельца, выдай отдельной серверной роли USAGE на learning и только DML на таблицы. Используй квалифицированные имена. Не публикуй схему через Data API. В v1 доступ контролирует сервер, RLS-политики в миграцию не включены. Не открывай прямой SQL из браузера.
+
+## Lumi Teacher: основа (этап T1)
+
+- Миграции: `db/migrations/NNN_*.sql`, их применяет `scripts/migrate.mjs` в порядке имён. Применённые файлы записываются в `public.lumi_migrations`, запуск держит advisory lock. На Vercel миграции идут при каждой сборке (`pnpm build` → `migrate.mjs --on-vercel`), в том числе для preview на ту же базу, поэтому миграции только добавляют: новые таблицы, колонки с default, индексы. Удаление и переименование — отдельной двухшаговой миграцией. Подключение: `MIGRATION_DATABASE_URL`, иначе `POSTGRES_URL_NON_POOLING`, `DATABASE_URL`, `POSTGRES_URL`.
+- Вход: Supabase Auth email/пароль, сессия в cookies (`@supabase/ssr`). Сервер на каждый запрос проверяет пользователя через `auth.getUser()` и создаёт строку `teachers` с id пользователя при первом запросе. `TEACHER_EMAILS` (через запятую) дополнительно ограничивает доступ; основная защита — отключённая публичная регистрация в Supabase. Тестовый вход cookie `lumi_test_teacher` работает только при `LUMI_TEST_AUTH_SECRET` и не на Vercel.
+- API: `src/app/api/v1/[...path]/route.ts` сопоставляет путь с таблицей маршрутов из OpenAPI. Операции ученика до T2 и операции учителя без обработчика отвечают 501 `NOT_AVAILABLE`. Без базы 503 `NO_DATABASE`, без настроенного входа 503 `AUTH_NOT_CONFIGURED`. Каждый запрос учителя выполняется в одной транзакции, все запросы ограничены `teacher_id`, чужой id даёт 404. Запись требует Idempotency-Key; ответы с приглашением в кеш не попадают.
+- Статус ученика вычисляется: `archived` (есть `archived_at`), `paused` (`active=false`), `connected` (есть `telegram_id`), `invited` (есть непогашенное приглашение со сроком), иначе `not_invited`. `PUT /teacher/students/{id}/status` принимает `active`, `paused`, `archived`. Архив выключает ученика и гасит приглашения, возврат из архива снова включает. Приглашение для архива — 409 `ARCHIVED`, для паузы — 409 `INACTIVE`, для подключённого — 409 `ALREADY_LINKED`.
+- Группы: `groups` и `group_members` с составными внешними ключами по `teacher_id`, название уникально у учителя без учёта регистра (409 `DUPLICATE`). PUT заменяет список участников. Удаление группы учеников не трогает, удаление ученика убирает его из групп.
+- Ученик больше не добавляет слова сам: `POST /words` удалён из контракта, `/ai/term` только для учителя.
 
 ## HTTP и данные
 

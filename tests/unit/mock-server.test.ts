@@ -1,3 +1,4 @@
+import { routes } from '@/client/generated/routes';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MockServer, type StateStore } from '@/client/mock/server';
 import type { DbState } from '@/client/mock/state';
@@ -103,8 +104,8 @@ describe('practice (cards)', () => {
     const p = await server.call('post_practice', { body: { mode: 'cards', scope: 'new', direction: 'en' } });
     expect(p.total).toBe(9);
     for (let i = 0; i < 9; i++) await server.call('post_practice_id_answers', { path: { id: p.id }, body: { position: i, rating: 'good', seconds: 2 } });
-    await server.call('post_words', { body: { en: 'brave', translation: 'хоробрий', examples: [] } });
-    await server.call('post_words', { body: { en: 'lazy', translation: 'лінивий', examples: [] } });
+    const me = await server.call('get_me');
+    await server.call('post_teacher_words', { body: { studentIds: [me.id], terms: [{ en: 'brave', translation: 'хоробрий', examples: [] }, { en: 'lazy', translation: 'лінивий', examples: [] }] } }, 'teacher');
     const again = await server.call('post_practice', { body: { mode: 'cards', scope: 'new', direction: 'en' } });
     expect(again.total).toBe(1); // dailyLimit 10, 9 already introduced today
   });
@@ -183,15 +184,12 @@ describe('dictionary', () => {
     expect((await server.call('get_words', { query: { q: 'досяг' } })).map((w) => w.term.en).sort()).toEqual(['achieve', 'reach']);
     const alpha = await server.call('get_words', { query: { sort: 'alpha', limit: 3 } });
     expect(alpha[0]!.term.en).toBe('a slice of');
-    await expectError(server.call('post_words', { body: { en: ' Achieve ', translation: 'x', examples: [] } }), 409, 'DUPLICATE');
-    await expectError(server.call('post_words', { body: { en: 'new', translation: '', examples: [] } }), 422, 'VALIDATION');
+    // Students no longer create words (Lumi Teacher spec §1): the operation is gone from the contract.
+    expect(Object.keys(routes)).not.toContain('post_words');
   });
 
-  it('ai/term suggests offline or reports unavailability', async () => {
-    const t = await server.call('post_ai_term', { body: { en: 'Brave' } });
-    expect(t.translation).toBe('хоробрий');
-    await expectError(server.call('post_ai_term', { body: { en: 'zzzz' } }), 503, 'AI_UNAVAILABLE');
-    await expectError(server.call('post_ai_term', { body: { en: 'brave', studentId: '00000000-0000-4000-8000-000000000001' } }), 403, 'FORBIDDEN');
+  it('ai/term is for teachers only', async () => {
+    await expectError(server.call('post_ai_term', { body: { en: 'Brave' } }), 403, 'FORBIDDEN');
   });
 });
 

@@ -1,8 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { BookOpenText, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { BookOpenText, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/client';
 import { useLessons, useProgress } from '@/client/hooks';
@@ -64,13 +63,6 @@ export default function WordsPage() {
     <div>
       <PageHeader
         title={t('words.title')}
-        action={
-          <Button asChild size="sm" className="mt-1">
-            <Link href="/learn/words/new">
-              <Plus /> {t('words.add')}
-            </Link>
-          </Button>
-        }
       />
 
       <div className="mb-5 grid grid-cols-3 gap-3">
@@ -133,13 +125,6 @@ export default function WordsPage() {
           icon={BookOpenText}
           title={t('words.empty')}
           hint={t('words.emptyHint')}
-          action={
-            <Button asChild variant="soft">
-              <Link href="/learn/words/new">
-                <Plus /> {t('words.add')}
-              </Link>
-            </Button>
-          }
         />
       ) : (
         <ul className={cn('space-y-3 transition-opacity', words.isFetching && !words.isFetchingNextPage && 'opacity-60')} data-testid="word-list">

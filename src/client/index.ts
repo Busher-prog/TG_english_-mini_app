@@ -1,7 +1,8 @@
 import { createHttpTransport } from './http';
+import { createTeacherHttpTransport } from './teacher-http';
 import { createMockTransport, mockFiles } from './mock';
 import type { ApiTransport, Payload } from './types';
-import { ApiError, newId } from './errors';
+import { newId } from './errors';
 import { telegramInitData } from '@/lib/telegram';
 
 export const API_MODE: 'mock' | 'http' = process.env.NEXT_PUBLIC_API_MODE === 'http' ? 'http' : 'mock';
@@ -18,19 +19,25 @@ export function api(): ApiTransport {
   return transport;
 }
 
+export type TeacherMode = 'demo' | 'live';
+let teacherMode: TeacherMode = 'demo';
+
 /**
- * Teacher panel entry point. In demo mode the mock answers as the teacher. Teacher sign-in
- * (Supabase email/password) arrives with the database in stage 3.
+ * Chooses what teacherApi() talks to: the demo mock (/admin) or the real server (/teacher).
+ * Each area sets its mode once when its layout mounts.
  */
+export function setTeacherMode(mode: TeacherMode): void {
+  if (mode !== teacherMode) teacherTransport = null;
+  teacherMode = mode;
+}
+
+export function getTeacherMode(): TeacherMode {
+  return teacherMode;
+}
+
+/** Teacher entry point: the demo mock answers as the teacher on /admin, the real server on /teacher. */
 export function teacherApi(): ApiTransport {
-  teacherTransport ??=
-    API_MODE === 'http'
-      ? {
-          async call() {
-            throw new ApiError(401, { code: 'UNAUTHORIZED', message: 'Teacher sign-in is available from stage 3', requestId: newId() });
-          },
-        }
-      : createMockTransport('teacher');
+  teacherTransport ??= teacherMode === 'live' ? createTeacherHttpTransport() : createMockTransport('teacher');
   return teacherTransport;
 }
 

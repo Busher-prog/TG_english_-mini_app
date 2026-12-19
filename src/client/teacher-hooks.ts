@@ -17,6 +17,7 @@ export const tkeys = {
   lesson: (id: string) => ['t', 'lesson', id] as const,
   assignments: (studentId?: string) => ['t', 'assignments', studentId ?? ''] as const,
   threads: (studentId?: string) => ['t', 'threads', studentId ?? ''] as const,
+  groups: ['t', 'groups'] as const,
 };
 
 const call = <K extends OperationId>(op: K, args?: CallArgs<K>) => teacherApi().call(op, args);
@@ -27,6 +28,10 @@ export function useDashboard() {
 
 export function useStudents() {
   return useQuery({ queryKey: tkeys.students, queryFn: () => call('get_teacher_students', { query: { limit: 100 } }) });
+}
+
+export function useGroups() {
+  return useQuery({ queryKey: tkeys.groups, queryFn: () => call('get_teacher_groups') });
 }
 
 export function useStudent(id: string) {
@@ -71,6 +76,10 @@ export function useTeacherWrite<K extends OperationId>(op: K) {
   const qc = useQueryClient();
   return useMutation<ResponseBody<K>, Error, Omit<CallArgs<K>, 'idempotencyKey'>>({
     mutationFn: (args) => call(op, { ...args, idempotencyKey: newId() } as CallArgs<K>),
-    onSettled: () => qc.invalidateQueries({ queryKey: tkeys.all }),
+    // Not awaited: the caller's onSuccess must run even if the refresh unmounts its component
+    // (an erased student's page, a form keyed by its data).
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: tkeys.all });
+    },
   });
 }

@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, newId } from '.';
-import type { Payload, QueryParams, Question, ResponseBody, Settings, Start, Term } from './types';
+import type { Payload, QueryParams, Question, ResponseBody, Settings, Start } from './types';
 
 /** Query keys in one place so invalidation stays consistent. */
 export const keys = {
@@ -97,21 +97,6 @@ export function useToggleFavorite() {
       void qc.invalidateQueries({ queryKey: keys.allWords });
     },
   });
-}
-
-export function useAddWord() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (term: Term) => api().call('post_words', { body: term, idempotencyKey: newId() }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.allWords });
-      void qc.invalidateQueries({ queryKey: keys.home });
-    },
-  });
-}
-
-export function useSuggestTerm() {
-  return useMutation({ mutationFn: (en: string) => api().call('post_ai_term', { body: { en }, idempotencyKey: newId() }) });
 }
 
 export function useStartPractice() {
