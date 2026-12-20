@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { useApp } from './app-provider';
+import { useApp, useStudentMode } from './app-provider';
 import { FilePicker, type PickedFile } from './attachments';
 import { useToast } from './toast';
 
@@ -22,6 +22,7 @@ export function AskForm({ context, contextLabel, defaultCategory = 'other', onDo
   const { t } = useApp();
   const toast = useToast();
   const ask = useAsk();
+  const mode = useStudentMode();
   const [category, setCategory] = useState<Category>(defaultCategory);
   const [text, setText] = useState('');
   const [files, setFiles] = useState<PickedFile[]>([]);
@@ -61,7 +62,7 @@ export function AskForm({ context, contextLabel, defaultCategory = 'other', onDo
       </div>
       <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ask.placeholder')} aria-label={t('ask.placeholder')} />
       <FilePicker files={files} onChange={setFiles} />
-      <p className="text-xs text-muted-foreground">{t('ask.voiceHint')}</p>
+      {mode === 'mock' && <p className="text-xs text-muted-foreground">{t('ask.voiceHint')}</p>}
       <Button className="w-full" size="lg" disabled={!canSend} onClick={submit}>
         {ask.isPending ? t('common.sending') : t('common.send')}
       </Button>

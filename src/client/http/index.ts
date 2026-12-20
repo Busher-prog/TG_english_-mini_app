@@ -8,6 +8,8 @@ export interface HttpOptions {
   baseUrl: string;
   /** Returns Telegram Mini App initData (raw string) for POST /auth/telegram. */
   initData: () => string;
+  /** Called with the error code when signing in fails for a reason a retry will not fix. */
+  onAuthProblem?: (code: string) => void;
 }
 
 /**
@@ -17,6 +19,7 @@ export interface HttpOptions {
 export function createHttpTransport(options: HttpOptions): ApiTransport {
   const client = createClient<paths>({ baseUrl: options.baseUrl });
   let token: string | null = null;
+  let pending: Promise<void> | null = null;
 
   client.use({
     onRequest({ request }) {
@@ -31,7 +34,11 @@ export function createHttpTransport(options: HttpOptions): ApiTransport {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ initData: options.initData() }),
     });
-    if (!res.ok) throw new ApiError(res.status, await errorBody(res));
+    if (!res.ok) {
+      const body = await errorBody(res);
+      if (res.status === 401 || res.status === 403 || res.status === 503) options.onAuthProblem?.(body.code);
+      throw new ApiError(res.status, body);
+    }
     token = ((await res.json()) as { token: string }).token;
   }
 
@@ -57,11 +64,12 @@ export function createHttpTransport(options: HttpOptions): ApiTransport {
 
   return {
     async call(op, args = {}) {
-      if (op !== 'post_auth_telegram' && !token) await login();
+      // One sign-in for all the queries that start together on launch.
+      if (op !== 'post_auth_telegram' && !token) await (pending ??= login().finally(() => (pending = null)));
       let response = await send(op, args);
       if (response.status === 401 && op !== 'post_auth_telegram') {
         token = null;
-        await login();
+        await (pending ??= login().finally(() => (pending = null)));
         response = await send(op, args);
       }
       if (!response.ok) throw new ApiError(response.status, await errorBody(response));

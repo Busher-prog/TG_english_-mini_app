@@ -9,6 +9,7 @@ import { useAdminTheme, type Theme } from '@/components/teacher/provider';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { supabaseBrowser } from '@/lib/supabase-browser';
+import { TelegramPanel } from './telegram-panel';
 
 export default function SettingsPage() {
   const { t, locale, setLocale } = useCabinet();
@@ -42,6 +43,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         </Panel>
+        <TelegramPanel />
         <Panel title={t('settings.language')}>
           <Segmented ariaLabel={t('settings.language')} value={locale} onChange={setLocale} options={CABINET_LOCALES.map((l) => ({ value: l.id, label: l.label }))} className="mx-0 px-0" />
         </Panel>

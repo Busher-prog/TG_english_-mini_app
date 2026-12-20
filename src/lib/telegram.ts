@@ -2,6 +2,8 @@
 
 interface TelegramWebApp {
   initData: string;
+  initDataUnsafe?: { user?: { language_code?: string } };
+  close?(): void;
   ready(): void;
   expand(): void;
   colorScheme?: 'light' | 'dark';
@@ -26,6 +28,15 @@ function webApp(): TelegramWebApp | undefined {
 
 export function telegramInitData(): string {
   return webApp()?.initData ?? '';
+}
+
+/** Telegram's interface language; only a hint for screens shown before the profile is loaded. */
+export function telegramLanguage(): string {
+  return webApp()?.initDataUnsafe?.user?.language_code ?? '';
+}
+
+export function closeTelegram(): void {
+  webApp()?.close?.();
 }
 
 export function isTelegram(): boolean {

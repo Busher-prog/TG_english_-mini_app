@@ -103,6 +103,8 @@ export async function updateStudent(sql: Sql, teacherId: string, id: unknown, bo
       WHERE teacher_id = $1 AND id = $2`,
     [teacherId, row.id, p.profile, p.timezone, p.dailyLimit, active, p.profile.ui, now],
   );
+  // Pausing closes the Mini App at once (TECH_SPEC: блокировка ученика отзывает сессии).
+  if (!active) await sql.query('DELETE FROM learning.sessions WHERE student_id = $1', [row.id]);
   return getStudent(sql, teacherId, row.id, now);
 }
 
@@ -116,6 +118,7 @@ export async function setStatus(sql: Sql, teacherId: string, id: unknown, body: 
       WHERE teacher_id = $1 AND id = $2`,
     [teacherId, row.id, next === 'active', next === 'archived', now],
   );
+  if (next !== 'active') await sql.query('DELETE FROM learning.sessions WHERE student_id = $1', [row.id]);
   // Archiving closes the door: an open invite stops working.
   if (next === 'archived') await sql.query('DELETE FROM learning.invitations WHERE student_id = $1 AND used_at IS NULL', [row.id]);
   return getStudent(sql, teacherId, row.id, now);

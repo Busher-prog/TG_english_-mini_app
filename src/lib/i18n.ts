@@ -1,6 +1,16 @@
 /** Interface strings in English, Ukrainian and Russian (docs/SPEC.md §4). */
 
 const en = {
+  'access.notLinked': 'This Telegram account is not connected yet',
+  'access.notLinkedText': 'Ask your teacher for an invitation link and open it in Telegram. After that, Lumi opens with your words and tasks.',
+  'access.inactive': 'Your profile is paused',
+  'access.inactiveText': 'Message your teacher to continue.',
+  'access.expired': 'Please open Lumi again',
+  'access.expiredText': 'For safety, the sign-in is valid for a short time. Close the app and open it again from the bot.',
+  'access.failed': 'Could not sign in',
+  'access.failedText': 'The server is not ready yet. Try again later.',
+  'access.demo': 'Look at the demo',
+  'access.close': 'Close',
   'nav.home': 'Home',
   'nav.dictionary': 'Dictionary',
   'nav.practice': 'Practice',
@@ -314,6 +324,16 @@ export type MessageKey = keyof typeof en;
 type Dict = Record<MessageKey, string>;
 
 const uk: Dict = {
+  'access.notLinked': 'Цей Telegram-акаунт ще не підключено',
+  'access.notLinkedText': 'Попроси у викладача посилання-запрошення і відкрий його в Telegram. Після цього Lumi відкриється з твоїми словами й завданнями.',
+  'access.inactive': 'Профіль на паузі',
+  'access.inactiveText': 'Напиши викладачу, щоб продовжити.',
+  'access.expired': 'Відкрий Lumi ще раз',
+  'access.expiredText': 'Для безпеки вхід діє недовго. Закрий застосунок і відкрий його знову з бота.',
+  'access.failed': 'Не вдалося увійти',
+  'access.failedText': 'Сервер ще не готовий. Спробуй пізніше.',
+  'access.demo': 'Подивитися демо',
+  'access.close': 'Закрити',
   'nav.home': 'Головна',
   'nav.dictionary': 'Словник',
   'nav.practice': 'Практика',
@@ -611,6 +631,16 @@ const uk: Dict = {
 };
 
 const ru: Dict = {
+  'access.notLinked': 'Этот Telegram-аккаунт ещё не подключён',
+  'access.notLinkedText': 'Попроси у преподавателя ссылку-приглашение и открой её в Telegram. После этого Lumi откроется с твоими словами и заданиями.',
+  'access.inactive': 'Профиль на паузе',
+  'access.inactiveText': 'Напиши преподавателю, чтобы продолжить.',
+  'access.expired': 'Открой Lumi ещё раз',
+  'access.expiredText': 'Для безопасности вход действует недолго. Закрой приложение и открой его снова из бота.',
+  'access.failed': 'Не удалось войти',
+  'access.failedText': 'Сервер ещё не готов. Попробуй позже.',
+  'access.demo': 'Посмотреть демо',
+  'access.close': 'Закрыть',
   'nav.home': 'Главная',
   'nav.dictionary': 'Словарь',
   'nav.practice': 'Практика',

@@ -949,6 +949,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /teacher/telegram:
+    get:
+      operationId: get_teacher_telegram
+      description: Bot settings check and whether the teacher's own Telegram is linked.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: delete_teacher_telegram
+      description: Unlink the teacher's Telegram account.
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/telegram/link:
+    post:
+      operationId: post_teacher_telegram_link
+      description: One-time link (30 minutes) that binds the teacher's Telegram account to the cabinet.
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/telegram/webhook:
+    post:
+      operationId: post_teacher_telegram_webhook
+      description: Points the bot's webhook at this server (production only).
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /teacher/students/{id}/notes:
     get:
       operationId: get_teacher_students_id_notes
@@ -1754,6 +1850,55 @@ components:
           type: boolean
       required:
       - ok
+    TelegramStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        botUsername:
+          type: string
+        tokenConfigured:
+          type: boolean
+        secretConfigured:
+          type: boolean
+        cronConfigured:
+          type: boolean
+        linked:
+          type: boolean
+        canSetup:
+          type: boolean
+        expectedUrl:
+          type: string
+        webhook:
+          $ref: '#/components/schemas/Webhook'
+        webhookError:
+          type: string
+      required:
+      - botUsername
+      - tokenConfigured
+      - secretConfigured
+      - cronConfigured
+      - linked
+      - canSetup
+      - expectedUrl
+    Webhook:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+        ok:
+          type: boolean
+        pendingUpdates:
+          type: integer
+        lastError:
+          type: string
+        lastErrorAt:
+          type: string
+          format: date-time
+      required:
+      - url
+      - ok
+      - pendingUpdates
     Login:
       type: object
       additionalProperties: false

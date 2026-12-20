@@ -5,16 +5,61 @@ import type { ApiTransport, Payload } from './types';
 import { newId } from './errors';
 import { telegramInitData } from '@/lib/telegram';
 
-export const API_MODE: 'mock' | 'http' = process.env.NEXT_PUBLIC_API_MODE === 'http' ? 'http' : 'mock';
+/** Build-time switch. mock: always the demo; http: always the server; auto (default): server inside Telegram. */
+const ENV_MODE = process.env.NEXT_PUBLIC_API_MODE ?? 'auto';
+
+/** Demo panels (/admin) still follow the build-time switch only. */
+export const API_MODE: 'mock' | 'http' = ENV_MODE === 'http' ? 'http' : 'mock';
+
+const DEMO_CHOICE = 'lumi:student-demo';
+
+/**
+ * What the student app talks to. Inside Telegram (signed initData present) it is the real server;
+ * in a plain browser, or after "Look at the demo", the in-browser demo.
+ */
+export function studentMode(): 'mock' | 'http' {
+  if (ENV_MODE === 'mock') return 'mock';
+  if (ENV_MODE === 'http') return 'http';
+  if (typeof window === 'undefined') return 'mock';
+  if (window.sessionStorage.getItem(DEMO_CHOICE) === '1') return 'mock';
+  return telegramInitData() ? 'http' : 'mock';
+}
 
 let transport: ApiTransport | null = null;
 let teacherTransport: ApiTransport | null = null;
 
-/** The only entry point the UI uses. Switch implementations with NEXT_PUBLIC_API_MODE. */
+/** Sign-in problems that no retry fixes (not connected, paused, stale launch). The app shows a screen for them. */
+export type AuthProblem = 'NOT_LINKED' | 'PROFILE_INACTIVE' | 'INIT_DATA_EXPIRED' | 'INIT_DATA_INVALID' | 'BOT_NOT_CONFIGURED';
+const AUTH_PROBLEMS: readonly string[] = ['NOT_LINKED', 'PROFILE_INACTIVE', 'INIT_DATA_EXPIRED', 'INIT_DATA_INVALID', 'BOT_NOT_CONFIGURED'];
+let authProblem: AuthProblem | null = null;
+const listeners = new Set<() => void>();
+
+export const authProblems = {
+  get: (): AuthProblem | null => authProblem,
+  subscribe(fn: () => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  report(code: string): void {
+    if (!AUTH_PROBLEMS.includes(code) || authProblem === code) return;
+    authProblem = code as AuthProblem;
+    listeners.forEach((fn) => fn());
+  },
+};
+
+/** "Look at the demo" from the sign-in screen: the rest of this launch uses the in-browser demo. */
+export function chooseDemo(): void {
+  window.sessionStorage.setItem(DEMO_CHOICE, '1');
+  transport = null;
+  authProblem = null;
+  listeners.forEach((fn) => fn());
+}
+
+/** The only entry point the UI uses. */
 export function api(): ApiTransport {
   transport ??=
-    API_MODE === 'http'
-      ? createHttpTransport({ baseUrl: process.env.NEXT_PUBLIC_API_BASE ?? '/api/v1', initData: telegramInitData })
+    studentMode() === 'http'
+      ? createHttpTransport({ baseUrl: process.env.NEXT_PUBLIC_API_BASE ?? '/api/v1', initData: telegramInitData, onAuthProblem: authProblems.report })
       : createMockTransport();
   return transport;
 }
