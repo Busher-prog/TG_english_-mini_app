@@ -1,15 +1,16 @@
 'use client';
 
-import { Archive, ArchiveRestore, Check, Copy, Link2, Pause, Play, Send } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Copy, Link2, MessageSquare, Pause, Play, Send } from 'lucide-react';
+import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useGroups, useNotes, useStudent, useTeacherWrite } from '@/client/teacher-hooks';
+import { useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Invite, Student } from '@/client/types';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { ProfileForm } from '@/components/cabinet/profile-form';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, StatusBadge, useErrorText, useFormat } from '@/components/cabinet/ui';
-import { Avatar, Field, Loading, PageTitle, Panel, TextArea, TextInput, fullName } from '@/components/teacher/common';
+import { Avatar, Empty, Field, Loading, PageTitle, Panel, TextArea, TextInput, fullName } from '@/components/teacher/common';
 import { useToast } from '@/components/student/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,7 +24,7 @@ const TABS: { id: Tab; stage?: string; soon?: CabinetKey }[] = [
   { id: 'lessons', stage: 'T4', soon: 'soon.lessons' },
   { id: 'assignments', stage: 'T4', soon: 'soon.assignments' },
   { id: 'payments', stage: 'T6', soon: 'soon.payments' },
-  { id: 'messages', stage: 'T4', soon: 'soon.messages' },
+  { id: 'messages' },
   { id: 'notes' },
 ];
 
@@ -80,6 +81,7 @@ export default function StudentPage() {
 
       {tab === 'overview' && <OverviewTab key={s.id} student={s} />}
       {tab === 'notes' && <NotesTab id={s.id} />}
+      {tab === 'messages' && <MessagesTab id={s.id} />}
       {current.soon && (
         <div className="rounded-2xl border border-dashed border-border px-6 py-12 text-center">
           <Badge variant="muted">{t('soon.stage', { stage: current.stage ?? '' })}</Badge>
@@ -357,5 +359,36 @@ function NotesForm({ id, initial }: { id: string; initial: string }) {
         <span className="text-xs text-muted-foreground tabular-nums">{text.length} / 5000</span>
       </div>
     </Panel>
+  );
+}
+
+/** This student's questions; answering happens in the shared Messages list. */
+function MessagesTab({ id }: { id: string }) {
+  const { t } = useCabinet();
+  const fmt = useFormat();
+  const threads = useTeacherThreads(id);
+  if (threads.isPending) return <Loading rows={3} height="h-14" />;
+  if (threads.isError) return <CabinetFailed error={threads.error} onRetry={() => void threads.refetch()} />;
+  if (threads.data.length === 0) return <Empty icon={MessageSquare} title={t('msg.empty')} hint={t('msg.emptyHint')} />;
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card" data-testid="student-threads">
+      {threads.data.map((x) => {
+        const last = x.messages[x.messages.length - 1];
+        const open = last?.author === 'student';
+        return (
+          <li key={x.id}>
+            <Link href={`${BASE}/messages?thread=${x.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{x.messages[0]?.payload.text ?? '📎'}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t(`cat.${x.category}` as CabinetKey)} · {last ? fmt.dateTime(last.sentAt) : ''}
+                </span>
+              </span>
+              <Badge variant={open ? 'danger' : 'success'}>{open ? t('msg.waitingBadge') : t('msg.answered')}</Badge>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

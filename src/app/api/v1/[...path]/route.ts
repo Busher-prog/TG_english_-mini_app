@@ -1,11 +1,16 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import { after, NextResponse, type NextRequest } from 'next/server';
 import { isApiError, newId } from '@/client/errors';
 import { routes, type OperationId } from '@/client/generated/routes';
 import { currentTeacher } from '@/server/auth';
-import { hasDatabase, tx } from '@/server/db';
+import { getPool, hasDatabase, tx } from '@/server/db';
 import { idempotent } from '@/server/idempotency';
+import { deliverDue } from '@/server/outbox';
+import { authenticate, login } from '@/server/services/student-app';
 import { ensureTeacher } from '@/server/services/teachers';
+import { studentHandlers } from '@/server/student-handlers';
 import { teacherHandlers, UNCACHED } from '@/server/teacher-handlers';
+import { botToken, botUsername, getBot } from '@/server/telegram/api';
+import { appUrl } from '@/server/telegram/setup';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +40,9 @@ function match(method: string, pathname: string): Match | 'method' | null {
   return pathOnly ? 'method' : null;
 }
 
+/** Writes that queue a Telegram notification. */
+const NOTIFYING: ReadonlySet<OperationId> = new Set(['post_threads', 'post_threads_id_messages', 'post_teacher_threads_id_messages']);
+
 function error(status: number, code: string, message: string, requestId = newId()) {
   return NextResponse.json({ code, message, requestId }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
@@ -46,11 +54,9 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
   if (found === 'method') return error(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
   const { op } = found;
 
-  if (routes[op].role !== 'teacher') {
-    return error(501, 'NOT_AVAILABLE', 'The student API is served by the demo until the Telegram bot is connected (stage T2)');
-  }
-  const handler = teacherHandlers[op];
-  if (!handler) return error(501, 'NOT_AVAILABLE', 'This section arrives in a later stage');
+  const role = routes[op].role as string;
+  const handler = role === 'teacher' ? teacherHandlers[op] : op === 'post_auth_telegram' ? undefined : studentHandlers[op];
+  if (!handler && op !== 'post_auth_telegram') return error(501, 'NOT_AVAILABLE', 'This section arrives in a later stage');
   if (!hasDatabase()) return error(503, 'NO_DATABASE', 'The database is not configured on this server');
 
   let body: unknown;
@@ -64,25 +70,35 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
     }
   }
   const key = request.headers.get('Idempotency-Key');
-  if (method !== 'GET' && !key) return error(422, 'VALIDATION', 'Idempotency-Key header is required');
+  if (method !== 'GET' && !key && op !== 'post_auth_telegram') return error(422, 'VALIDATION', 'Idempotency-Key header is required');
 
+  const query = Object.fromEntries(request.nextUrl.searchParams);
+  const origin = request.nextUrl.origin;
   try {
-    const teacher = await currentTeacher();
     const now = new Date();
-    const result = await tx(async (sql) => {
-      await ensureTeacher(sql, teacher);
-      const context = {
-        sql,
-        teacherId: teacher.id,
-        now,
-        path: found.path,
-        query: Object.fromEntries(request.nextUrl.searchParams),
-        body,
-        botUsername: process.env.BOT_USERNAME || process.env.NEXT_PUBLIC_BOT_USERNAME || 'MyLumyBot',
-      };
-      if (method === 'GET') return handler(context);
-      return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => handler(context), !UNCACHED.has(op));
-    });
+    let result: unknown;
+    if (op === 'post_auth_telegram') {
+      result = await tx((sql) => login(sql, body as never, botToken(), now));
+    } else if (role === 'teacher') {
+      const teacher = await currentTeacher();
+      result = await tx(async (sql) => {
+        await ensureTeacher(sql, teacher);
+        const context = { sql, teacherId: teacher.id, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot() };
+        const run = teacherHandlers[op]!;
+        if (method === 'GET') return run(context);
+        return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => run(context), !UNCACHED.has(op));
+      });
+    } else {
+      const authorization = request.headers.get('Authorization');
+      result = await tx(async (sql) => {
+        const student = await authenticate(sql, authorization, now);
+        const context = { sql, student, now, path: found.path, query, body };
+        if (method === 'GET') return studentHandlers[op]!(context);
+        return idempotent(sql, `student:${student.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => studentHandlers[op]!(context));
+      });
+    }
+    // Notifications written by this request go out right after the response (TECH_SPEC: после commit).
+    if (NOTIFYING.has(op)) after(() => deliverDue(getPool(), getBot(), new Date(), appUrl(origin)).catch((e) => console.error('outbox delivery failed', e instanceof Error ? e.message : e)));
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     if (isApiError(e)) return error(e.status, e.code, e.message, e.requestId);

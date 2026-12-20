@@ -18,6 +18,7 @@ export const tkeys = {
   assignments: (studentId?: string) => ['t', 'assignments', studentId ?? ''] as const,
   threads: (studentId?: string) => ['t', 'threads', studentId ?? ''] as const,
   groups: ['t', 'groups'] as const,
+  telegram: ['t', 'telegram'] as const,
 };
 
 const call = <K extends OperationId>(op: K, args?: CallArgs<K>) => teacherApi().call(op, args);
@@ -69,6 +70,11 @@ export function useTeacherAssignments(studentId?: string) {
 
 export function useTeacherThreads(studentId?: string) {
   return useQuery({ queryKey: tkeys.threads(studentId), queryFn: () => call('get_teacher_threads', { query: { limit: 100, ...(studentId ? { studentId } : {}) } }) });
+}
+
+/** poll: while a link is open, check every few seconds whether the teacher has used it. */
+export function useTelegramStatus(poll = false) {
+  return useQuery({ queryKey: tkeys.telegram, queryFn: () => call('get_teacher_telegram'), refetchInterval: (q) => (poll && !q.state.data?.linked ? 4000 : false) });
 }
 
 /** A teacher write: one Idempotency-Key per action; the whole panel refreshes afterwards. */

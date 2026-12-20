@@ -60,10 +60,30 @@ AI-помощник пока работает офлайн (разбор зам�
 
 UI ходит в API только через один интерфейс `ApiTransport.call(operationId, …)` (`src/client`). Реализаций две:
 
-- `NEXT_PUBLIC_API_MODE=mock` (по умолчанию) — `src/client/mock`: in-browser сервер для обеих ролей, который соблюдает контракт и правила TECH_SPEC (роли, 404 на чужие ID, идемпотентность, откат при ошибке записи, публикация уроков, очереди, SRS, серия дней);
-- `NEXT_PUBLIC_API_MODE=http` и `NEXT_PUBLIC_API_BASE` — `src/client/http`: openapi-fetch со входом через `POST /auth/telegram` и Bearer-токеном.
+- `src/client/mock` — in-browser сервер для обеих ролей, который соблюдает контракт и правила TECH_SPEC (роли, 404 на чужие ID, идемпотентность, откат при ошибке записи, публикация уроков, очереди, SRS, серия дней);
+- `src/client/http` — openapi-fetch со входом через `POST /auth/telegram` и Bearer-токеном.
 
-Страницы и хуки не меняются. Панель преподавателя ходит через `teacherApi()`; в режиме `http` она заработает после входа преподавателя (этап 3).
+`NEXT_PUBLIC_API_MODE=auto` (по умолчанию): внутри Telegram приложение ученика работает с сервером, в обычном браузере — демо. `mock` и `http` фиксируют выбор. Демо кабинета `/admin` всегда работает на mock, кабинет `/teacher` — на сервере.
+
+### Подключение Telegram-бота (этап T2)
+
+1. В Vercel → проект → Environment Variables добавьте для Production и Preview: `TELEGRAM_BOT_TOKEN` (из @BotFather), `BOT_USERNAME` (имя бота без `@`), `TELEGRAM_WEBHOOK_SECRET` (любая случайная строка из 32+ латинских букв и цифр), `CRON_SECRET` (другая случайная строка). `APP_URL` нужен, только если основной адрес не `*.vercel.app` production-домен проекта.
+2. Передеплойте production и откройте `/api/health`: все пять имён должны быть `true`.
+3. Кабинет → Настройки → «Telegram-бот» → «Подключить бота к серверу». Там же «Мой Telegram» → «Получить ссылку», чтобы вопросы учеников приходили вам в Telegram.
+4. В @BotFather у бота: Bot Settings → Menu Button (или Configure Mini App) → адрес `https://<домен>/learn/home`.
+5. Напоминания по расписанию: Vercel Hobby запускает cron раз в сутки, поэтому вызов раз в 5 минут делает Supabase. В Supabase → Database → Extensions включите `pg_cron` и `pg_net`, затем в SQL Editor (секрет вводите только там):
+
+```sql
+select vault.create_secret('<CRON_SECRET>', 'lumi_cron_secret');
+select cron.schedule('lumi-tick', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://<домен>/api/cron/tick',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'lumi_cron_secret'))
+  );
+$$);
+```
+
+Сменить бота: новые `TELEGRAM_BOT_TOKEN` и `BOT_USERNAME`, передеплой, снова «Подключить бота» и Mini App в BotFather. Приглашения выдать заново, подключённые ученики остаются подключёнными.
 
 ### Структура
 
@@ -78,8 +98,9 @@ src/components/ui/            примитивы в стиле shadcn/ui
 src/components/student/       общие компоненты приложения ученика
 src/components/teacher/       компоненты панели: редактор урока, таблица слов, проверка работ, переписка
 src/app/learn/                экраны ученика (home, words, practice, lessons, homework, progress, questions, settings)
-src/app/teacher/              кабинет Lumi Teacher (вход, обзор, ученики, группы)
-src/server/                   API на PostgreSQL: auth, db, сервисы, идемпотентность
+src/app/teacher/              кабинет Lumi Teacher (вход, обзор, ученики, группы, сообщения, Telegram)
+src/server/                   API на PostgreSQL: auth, db, сервисы, идемпотентность, outbox
+src/server/telegram/          бот: Bot API, initData, webhook, тексты
 db/migrations/, scripts/migrate.mjs  схема и её применение
 src/app/admin/                демо кабинета (students, lessons, words, homework, messages, ai, settings)
 tests/unit, tests/e2e         Vitest и Playwright
@@ -102,10 +123,10 @@ DATABASE_URL=postgresql://postgres@localhost:5432/lumi_e2e pnpm migrate
 ```
 
 ```bash
-DATABASE_URL=postgresql://postgres@localhost:5432/lumi_e2e LUMI_TEST_AUTH_SECRET=local-secret pnpm test:e2e
+DATABASE_URL=postgresql://postgres@localhost:5432/lumi_e2e LUMI_TEST_AUTH_SECRET=local-secret TELEGRAM_BOT_TOKEN=1:local TELEGRAM_WEBHOOK_SECRET=local-hook BOT_USERNAME=LocalBot LUMI_FAKE_TELEGRAM_LOG=/tmp/lumi-telegram.log pnpm test:e2e
 ```
 
-Без `TEST_DATABASE_URL` интеграционные тесты пропускаются, без `LUMI_TEST_AUTH_SECRET` — e2e кабинета.
+Без `TEST_DATABASE_URL` интеграционные тесты пропускаются, без `LUMI_TEST_AUTH_SECRET` — e2e кабинета, без переменных бота — e2e бота. `LUMI_FAKE_TELEGRAM_LOG` пишет вызовы Telegram в файл вместо отправки (на Vercel не действует).
 
 Проверка схемы БД на чистой тестовой PostgreSQL (не на рабочих данных):
 

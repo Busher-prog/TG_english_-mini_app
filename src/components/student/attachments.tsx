@@ -3,7 +3,7 @@
 import { FileText, ImageIcon, Loader2, Music, Paperclip, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { resolveFile, uploadFile, type ResolvedFile } from '@/client';
-import { useApp } from './app-provider';
+import { useApp, useStudentMode } from './app-provider';
 import { useToast } from './toast';
 
 const ACCEPT = 'image/jpeg,image/png,application/pdf,audio/ogg,audio/mpeg';
@@ -16,7 +16,12 @@ export interface PickedFile {
 }
 
 /** Uploads files through POST /files and returns their ids. */
-export function FilePicker({ files, onChange, disabled }: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean }) {
+/** Files go to private storage from stage T4; on the real server the picker is hidden until then. */
+export function FilePicker(props: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean }) {
+  return useStudentMode() === 'http' ? null : <DemoFilePicker {...props} />;
+}
+
+function DemoFilePicker({ files, onChange, disabled }: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean }) {
   const { t } = useApp();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);

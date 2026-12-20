@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { BarChart3, BellRing, ChevronRight, ClipboardList, FlaskConical, Globe, Layers, MessageCircleQuestion, Moon, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import { API_MODE } from '@/client';
 import { useMe, useSaveSettings } from '@/client/hooks';
 import type { Settings } from '@/client/types';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { useApp } from '@/components/student/app-provider';
+import { useApp, useStudentMode } from '@/components/student/app-provider';
 import { PageHeader } from '@/components/student/page-header';
 import { ErrorState } from '@/components/student/states';
 import { useToast } from '@/components/student/toast';
@@ -25,6 +24,7 @@ import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { t, nativeName } = useApp();
+  const mode = useStudentMode();
   const me = useMe();
   const save = useSaveSettings();
   const toast = useToast();
@@ -131,7 +131,7 @@ export default function SettingsPage() {
         </label>
       </Group>
 
-      {API_MODE === 'mock' && <DemoTools />}
+      {mode === 'mock' && <DemoTools />}
     </div>
   );
 }

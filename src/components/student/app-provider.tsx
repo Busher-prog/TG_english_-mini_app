@@ -1,13 +1,15 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { authProblems, studentMode } from '@/client';
 import { useMe } from '@/client/hooks';
 import { DEMO_STORAGE_KEY } from '@/client/demo';
 import type { Settings } from '@/client/types';
 import { DATE_LOCALES, NATIVE_NAMES, translate, type Locale, type MessageKey } from '@/lib/i18n';
 import { initTelegram, syncTelegramColors } from '@/lib/telegram';
+import { AccessScreen } from './access-screen';
 
 interface AppContextValue {
   locale: Locale;
@@ -49,10 +51,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
-        <Localized>{children}</Localized>
+        <SignInGate>
+          <Localized>{children}</Localized>
+        </SignInGate>
       </MotionConfig>
     </QueryClientProvider>
   );
+}
+
+/** 'mock' on the server and during hydration, then the real choice (Telegram → server). */
+export function useStudentMode(): 'mock' | 'http' {
+  return useSyncExternalStore(authProblems.subscribe, studentMode, () => 'mock');
+}
+
+function SignInGate({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const problem = useSyncExternalStore(authProblems.subscribe, authProblems.get, () => null);
+  if (problem) return <AccessScreen problem={problem} onDemo={() => void client.resetQueries()} />;
+  return children;
 }
 
 function Localized({ children }: { children: ReactNode }) {

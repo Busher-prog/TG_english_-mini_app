@@ -2,6 +2,9 @@ import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as groups from './services/groups';
 import * as students from './services/students';
+import * as threads from './services/threads';
+import type { Bot } from './telegram/api';
+import * as telegram from './telegram/setup';
 
 export interface TeacherContext {
   sql: Sql;
@@ -11,6 +14,9 @@ export interface TeacherContext {
   query: Record<string, string>;
   body: unknown;
   botUsername: string;
+  /** Address the request came to; links and the webhook are built from it unless APP_URL is set. */
+  origin: string;
+  bot: Bot | null;
 }
 
 type Handler = (c: TeacherContext) => Promise<unknown>;
@@ -35,7 +41,13 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_groups: (c) => groups.createGroup(c.sql, c.teacherId, c.body, c.now),
   put_teacher_groups_id: (c) => groups.updateGroup(c.sql, c.teacherId, c.path.id, c.body, c.now),
   delete_teacher_groups_id: (c) => groups.deleteGroup(c.sql, c.teacherId, c.path.id),
+  get_teacher_threads: (c) => threads.teacherThreads(c.sql, c.teacherId, { offset: num(c.query.offset), limit: num(c.query.limit), ...(c.query.studentId ? { studentId: c.query.studentId } : {}) }),
+  post_teacher_threads_id_messages: (c) => threads.teacherReply(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_telegram: (c) => telegram.telegramStatus(c.sql, c.teacherId, c.bot, c.origin),
+  delete_teacher_telegram: (c) => telegram.unlinkTeacher(c.sql, c.teacherId),
+  post_teacher_telegram_link: (c) => telegram.createTeacherLink(c.sql, c.teacherId, c.now),
+  post_teacher_telegram_webhook: (c) => telegram.setupWebhook(c.sql, c.teacherId, c.bot, c.origin),
 };
 
 /** Writes whose response must not be replayed from the idempotency cache. */
-export const UNCACHED: ReadonlySet<OperationId> = new Set(['post_teacher_students_id_invite']);
+export const UNCACHED: ReadonlySet<OperationId> = new Set(['post_teacher_students_id_invite', 'post_teacher_telegram_link', 'post_teacher_telegram_webhook']);

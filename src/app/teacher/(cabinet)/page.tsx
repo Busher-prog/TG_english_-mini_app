@@ -1,8 +1,8 @@
 'use client';
 
-import { CircleSlash, Link2Off, Pause, UserPlus, type LucideIcon } from 'lucide-react';
+import { CircleSlash, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useGroups, useStudents } from '@/client/teacher-hooks';
+import { useGroups, useStudents, useTeacherThreads } from '@/client/teacher-hooks';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, StatusBadge, byName } from '@/components/cabinet/ui';
@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 /** Later-stage queues: shown so the teacher sees what is coming, without fake numbers. */
 const LATER: { key: CabinetKey; stage: string; group: 'learning' | 'money' }[] = [
   { key: 'overview.reviews', stage: 'T4', group: 'learning' },
-  { key: 'overview.questions', stage: 'T4', group: 'learning' },
   { key: 'overview.inactive', stage: 'T3', group: 'learning' },
   { key: 'overview.lessonsToday', stage: 'T5', group: 'learning' },
   { key: 'overview.claims', stage: 'T6', group: 'money' },
@@ -39,6 +38,7 @@ export default function OverviewPage() {
   const { t } = useCabinet();
   const students = useStudents();
   const groups = useGroups();
+  const threads = useTeacherThreads();
 
   if (students.isPending) return <Loading rows={5} height="h-16" />;
   if (students.isError) return <CabinetFailed error={students.error} onRetry={() => void students.refetch()} />;
@@ -46,6 +46,7 @@ export default function OverviewPage() {
   const current = students.data.filter((s) => s.status !== 'archived').sort(byName);
   const notConnected = current.filter((s) => s.status === 'not_invited' || s.status === 'invited').length;
   const paused = current.filter((s) => s.status === 'paused').length;
+  const unanswered = (threads.data ?? []).filter((x) => x.messages[x.messages.length - 1]?.author === 'student').length;
   const groupName = new Map((groups.data ?? []).map((g) => [g.id, g.name]));
   const none = <span className="text-muted-foreground">—</span>;
 
@@ -60,6 +61,7 @@ export default function OverviewPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <QueueItem icon={Link2Off} tone="info" label={t('overview.notConnected')} hint={t('overview.notConnectedHint')} value={notConnected} href={`${BASE}/students?status=not_connected`} />
           <QueueItem icon={Pause} tone="warning" label={t('overview.paused')} hint={t('overview.pausedHint')} value={paused} href={`${BASE}/students?status=paused`} />
+          <QueueItem icon={MessageCircleQuestion} tone="warning" label={t('overview.questions')} hint={t('overview.questionsHint')} value={unanswered} href={`${BASE}/messages`} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LATER.map((q) => (
