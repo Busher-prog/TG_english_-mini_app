@@ -141,21 +141,25 @@ test('multiple choice, writing and match tests work', async ({ page }) => {
   await expect(page.getByTestId('results')).toBeVisible();
 });
 
-test('dictionary: add a word with the offline suggestion, favourite it, find it', async ({ page }) => {
-  await page.goto('/learn/words/new');
-  await page.getByLabel('English word or phrase').fill('brave');
-  await page.getByRole('button', { name: 'Suggest' }).click();
-  await expect(page.getByLabel('Translation', { exact: true })).toHaveValue('хоробрий');
-  await page.getByRole('button', { name: 'Save to dictionary' }).click();
-  await expect(page).toHaveURL(/\/learn\/words\/[^n]/);
-  await expect(page.getByRole('heading', { name: 'brave' })).toBeVisible();
+test('dictionary: no self-added words; favourite a teacher word and find it', async ({ page }) => {
+  await page.goto('/learn/words');
+  // Spec (Lumi Teacher): only the teacher adds words.
+  await expect(page.getByRole('link', { name: /add word/i })).toHaveCount(0);
+  const first = page.locator('a[href^="/learn/words/"]').first();
+  await first.click();
+  await expect(page).toHaveURL(/\/learn\/words\/[0-9a-f-]+$/);
+  const heading = page.getByRole('heading', { level: 1 }).filter({ hasText: /\S/ }).first();
+  await expect(heading).toBeVisible();
+  const term = (await heading.textContent())?.trim() ?? '';
+  expect(term).not.toBe('');
   const star = page.locator('button[aria-pressed]');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/learn/words');
-  await expect(page.getByText('brave')).toBeVisible();
   await page.getByRole('tab', { name: 'Favorites' }).click();
-  await expect(page.getByText('brave')).toBeVisible();
+  await expect(page.getByText(term, { exact: true }).first()).toBeVisible();
+  await page.goto('/learn/words/new');
+  await expect(page.getByRole('button', { name: 'Save to dictionary' })).toHaveCount(0);
 });
 
 test('lesson page: practise the lesson’s words', async ({ page }) => {

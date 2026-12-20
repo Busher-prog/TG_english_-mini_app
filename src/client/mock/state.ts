@@ -17,6 +17,15 @@ export interface DbStudent {
   createdAt: string;
   /** Open invite. The real server keeps only a SHA-256 of the token. */
   invite?: { token: string; expiresAt: string };
+  /** Archived profiles keep their history but are hidden from daily work. */
+  archived?: boolean;
+}
+
+export interface DbGroup {
+  id: string;
+  name: string;
+  studentIds: string[];
+  createdAt: string;
 }
 
 export interface DbWord {
@@ -137,12 +146,13 @@ export interface DbIdempotency {
   at: string;
 }
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface DbState {
   schema: typeof SCHEMA_VERSION;
   seededAt: string;
   students: DbStudent[];
+  groups: DbGroup[];
   /** Demo only: the student the Mini App acts as (stands in for the Telegram session). */
   currentStudentId: string | null;
   words: DbWord[];

@@ -37,11 +37,12 @@ pnpm dev
 ```
 
 - http://localhost:3000 — приложение ученика (мобильное, открывается и в Telegram, и в обычном браузере).
-- http://localhost:3000/admin — панель преподавателя (под компьютер): Dashboard, Students, Lessons, Vocabulary, Homework, Messages, AI Assistant, Settings.
+- http://localhost:3000/teacher — кабинет Lumi Teacher на настоящей базе: вход по email и паролю (Supabase Auth), ученики, статусы, приглашения в Telegram, группы. Остальные разделы появляются по этапам T2–T9 из `docs/TEACHER_PLAN.md`.
+- http://localhost:3000/admin — демо кабинета на синтетических данных (под компьютер): Dashboard, Students, Lessons, Vocabulary, Homework, Messages, AI Assistant, Settings.
 
 Демо-данные (4 синтетических ученика: Maksym A2, Anna B1, Ivan A1 и Sofia, которая ещё не подключилась) создаются при первом запуске и хранятся в `localStorage` (`ela:demo:v1`), файлы — в IndexedDB. Ученик и преподаватель работают с одним хранилищем: откройте `/admin` и `/learn` в одном браузере, и опубликованный урок, проверенная домашка или ответ сразу появятся у ученика. Чей аккаунт открывает приложение ученика, выбирается в **/admin/settings → Demo** (заменяет Telegram ID до этапа 4). Там же **Reset demo**.
 
-Вход преподавателя по email/паролю и база данных — этап 3; AI-помощник пока работает офлайн (разбор заметок + небольшой словарь), настоящая модель — этап 8.
+AI-помощник пока работает офлайн (разбор заметок + небольшой словарь), настоящая модель — этап 8.
 
 ### Проверки
 
@@ -52,6 +53,7 @@ pnpm dev
 | `pnpm test` | Vitest: SRS, нормализация, серия дней, mock API ученика и преподавателя по правилам TECH_SPEC (публикация, откат, приглашения, удаление данных) |
 | `pnpm build` | Продакшен-сборка Next.js |
 | `pnpm test:e2e` | Playwright: сценарии ученика (мобильный вьюпорт) и преподавателя (десктоп), сначала `pnpm build` |
+| `pnpm migrate` | Применить миграции из `db/migrations` к `DATABASE_URL` (на Vercel это делает сборка) |
 | `pnpm gen:api` | Перегенерировать типы и таблицу маршрутов из `contracts/openapi.yaml` |
 
 ### Переключение на настоящий backend
@@ -76,7 +78,10 @@ src/components/ui/            примитивы в стиле shadcn/ui
 src/components/student/       общие компоненты приложения ученика
 src/components/teacher/       компоненты панели: редактор урока, таблица слов, проверка работ, переписка
 src/app/learn/                экраны ученика (home, words, practice, lessons, homework, progress, questions, settings)
-src/app/admin/                панель преподавателя (students, lessons, words, homework, messages, ai, settings)
+src/app/teacher/              кабинет Lumi Teacher (вход, обзор, ученики, группы)
+src/server/                   API на PostgreSQL: auth, db, сервисы, идемпотентность
+db/migrations/, scripts/migrate.mjs  схема и её применение
+src/app/admin/                демо кабинета (students, lessons, words, homework, messages, ai, settings)
 tests/unit, tests/e2e         Vitest и Playwright
 ```
 
@@ -85,6 +90,22 @@ tests/unit, tests/e2e         Vitest и Playwright
 1. Откройте репозиторий в Claude Code, Codex или Cursor.
 2. Отправьте промпт из [docs/AI_PROMPTS.md](docs/AI_PROMPTS.md).
 3. Идите по этапам из раздела 17 [SPEC.md](docs/SPEC.md#17-этапы-разработки). Начните с интерактивного прототипа ученика на демо-данных.
+
+Тесты на PostgreSQL (локальная тестовая база, не рабочая):
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres@localhost:5432/lumi_test pnpm test
+```
+
+```bash
+DATABASE_URL=postgresql://postgres@localhost:5432/lumi_e2e pnpm migrate
+```
+
+```bash
+DATABASE_URL=postgresql://postgres@localhost:5432/lumi_e2e LUMI_TEST_AUTH_SECRET=local-secret pnpm test:e2e
+```
+
+Без `TEST_DATABASE_URL` интеграционные тесты пропускаются, без `LUMI_TEST_AUTH_SECRET` — e2e кабинета.
 
 Проверка схемы БД на чистой тестовой PostgreSQL (не на рабочих данных):
 

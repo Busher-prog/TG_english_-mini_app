@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DEMO_STORAGE_KEY } from '@/client/demo';
+import { setTeacherMode, type TeacherMode } from '@/client';
 import { ToastProvider } from '@/components/student/toast';
 
 export type Theme = 'auto' | 'light' | 'dark';
@@ -26,7 +27,9 @@ const subscribeTheme = (cb: () => void) => {
   return () => void themeListeners.delete(cb);
 };
 
-export function TeacherProvider({ children }: { children: ReactNode }) {
+export function TeacherProvider({ children, mode = 'demo' }: { children: ReactNode; mode?: TeacherMode }) {
+  // Set before the first query runs, so the cabinet never touches the demo data and vice versa.
+  useState(() => setTeacherMode(mode));
   const [client] = useState(
     () =>
       new QueryClient({
@@ -56,8 +59,9 @@ export function TeacherProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.lang = 'en';
-  }, []);
+    setTeacherMode(mode);
+    if (mode === 'demo') document.documentElement.lang = 'en';
+  }, [mode]);
 
   const setTheme = (t: Theme) => {
     localStorage.setItem(THEME_KEY, t);

@@ -297,6 +297,7 @@ export function createSeed(now: Date): DbState {
     schema: SCHEMA_VERSION,
     seededAt: now.toISOString(),
     students: [maksym],
+    groups: [],
     currentStudentId: DEMO_STUDENT_ID,
     words,
     lessons,

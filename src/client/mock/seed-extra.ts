@@ -159,6 +159,7 @@ function termOf(key: string, native: 'uk' | 'ru', topic: string): Term {
 export function seedExtraStudents(state: DbState, now: Date): void {
   const rand = mulberry32(42);
   const DAY = 86_400_000;
+  state.groups.push({ id: '00000000-0000-4000-8000-00000000a001', name: 'Ukrainian speakers', studentIds: [ANNA_ID, SOFIA_ID], createdAt: now.toISOString() });
 
   for (const x of EXTRA) {
     const today = localDate(now, x.profile.timezone);

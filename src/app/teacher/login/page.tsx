@@ -1,0 +1,110 @@
+'use client';
+
+import { GraduationCap } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useCabinet, CABINET_LOCALES } from '@/components/cabinet/i18n';
+import { Field, TextInput } from '@/components/teacher/common';
+import { Button } from '@/components/ui/button';
+import { supabaseBrowser } from '@/lib/supabase-browser';
+import { cn } from '@/lib/utils';
+
+/** Only same-site paths inside the cabinet: never an open redirect. */
+function safeNext(raw: string | null): string {
+  if (!raw || !raw.startsWith('/teacher') || raw.startsWith('//') || raw.startsWith('/teacher/login')) return '/teacher';
+  return raw;
+}
+
+function LoginForm() {
+  const { t, locale, setLocale } = useCabinet();
+  const params = useSearchParams();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const supabase = supabaseBrowser();
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (err) {
+      setBusy(false);
+      setError(t('login.failed'));
+      return;
+    }
+    // Check the server accepts this account (TEACHER_EMAILS) before entering the cabinet.
+    const res = await fetch('/api/v1/teacher/groups', { credentials: 'same-origin', cache: 'no-store' });
+    if (res.status === 403) {
+      await supabase.auth.signOut();
+      setBusy(false);
+      setError(t('login.forbidden'));
+      return;
+    }
+    window.location.assign(safeNext(params.get('next')));
+  };
+
+  return (
+    <main className="grid min-h-dvh place-items-center bg-background px-5 py-10">
+      <div className="w-full max-w-sm">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <span className="mb-3 grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground">
+            <GraduationCap className="size-6" />
+          </span>
+          <p className="text-sm font-medium text-muted-foreground">{t('login.subtitle')}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t('login.title')}</h1>
+        </div>
+        <form onSubmit={submit} className="space-y-4 rounded-3xl border border-border bg-card p-6">
+          {!supabase && (
+            <p role="alert" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning">
+              {t('login.notConfigured')}
+            </p>
+          )}
+          <Field label={t('login.email')} htmlFor="login-email">
+            <TextInput id="login-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} disabled={!supabase} />
+          </Field>
+          <Field label={t('login.password')} htmlFor="login-password">
+            <TextInput id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} disabled={!supabase} />
+          </Field>
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={busy || !supabase}>
+            {busy ? '…' : t('login.submit')}
+          </Button>
+        </form>
+        <div className="mt-6 flex flex-col items-center gap-4">
+          <Link href="/admin" className="text-sm font-medium text-primary hover:underline">
+            {t('login.demo')}
+          </Link>
+          <div className="flex gap-1" role="group" aria-label={t('settings.language')}>
+            {CABINET_LOCALES.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={locale === l.id}
+                onClick={() => setLocale(l.id)}
+                className={cn('rounded-full px-3 py-1 text-xs font-medium', locale === l.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
