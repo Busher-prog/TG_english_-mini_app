@@ -29,7 +29,8 @@ const files = readdirSync(dir).filter((f) => /^\d+_.+\.sql$/.test(f)).sort();
 
 const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
 const client = new pg.Client({
-  connectionString: url.replace(/[?&]sslmode=[^&]*/g, ''),
+  // Drop ?sslmode=…&supa=… (Supabase): TLS is configured here, unknown keys break the database name.
+  connectionString: url.split('?')[0],
   // Supabase requires TLS. Its certificate chain is not in Node's default store.
   ssl: local ? false : { rejectUnauthorized: false },
 });
