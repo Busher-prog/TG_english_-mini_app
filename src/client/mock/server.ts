@@ -1048,6 +1048,12 @@ export class MockServer {
         };
       }),
 
+      // Sets from the teacher exist only on the real server (stage T3); the demo has none.
+      get_decks: h<'get_decks'>(() => []),
+      get_decks_id: h<'get_decks_id'>(() => {
+        throw fail(404, 'NOT_FOUND', 'Set not found');
+      }),
+
       get_words: h<'get_words'>(({ query }) => pageOf(this.queryWords(query), query).map((w) => this.wordDto(w))),
 
       get_words_id: h<'get_words_id'>(({ path }) => this.wordDto(this.findWord(path?.id))),

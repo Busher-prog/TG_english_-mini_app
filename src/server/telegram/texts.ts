@@ -40,6 +40,8 @@ const ru = {
   studentChat: 'Вопросы учителю задавай в приложении: там он увидит, к какому слову или заданию они относятся.',
   teacherReplied: 'Учитель ответил на твой вопрос.',
   reminder: (n: number) => `Пора повторить слова: ${n} ${plural(n, 'карточка', 'карточки', 'карточек')} ждут тебя.`,
+  deckAssigned: (n: number) => `Учитель прислал новые слова: ${n} ${plural(n, 'карточка', 'карточки', 'карточек')}.`,
+  testAssigned: (n: number) => `Учитель прислал мини-тест: ${n} ${plural(n, 'слово', 'слова', 'слов')}.`,
   categories: { vocabulary: 'слова', grammar: 'грамматика', homework: 'домашнее задание', lesson: 'урок', other: 'другое' } as Record<string, string>,
 };
 
@@ -74,6 +76,8 @@ const uk: Texts = {
   studentChat: 'Питання вчителю став у застосунку: там він побачить, до якого слова чи завдання вони стосуються.',
   teacherReplied: 'Вчитель відповів на твоє питання.',
   reminder: (n) => `Час повторити слова: ${n} ${plural(n, 'картка', 'картки', 'карток')} чекають на тебе.`,
+  deckAssigned: (n) => `Вчитель надіслав нові слова: ${n} ${plural(n, 'картка', 'картки', 'карток')}.`,
+  testAssigned: (n) => `Вчитель надіслав міні-тест: ${n} ${plural(n, 'слово', 'слова', 'слів')}.`,
   categories: { vocabulary: 'слова', grammar: 'граматика', homework: 'домашнє завдання', lesson: 'урок', other: 'інше' },
 };
 
@@ -106,6 +110,8 @@ const en: Texts = {
   studentChat: 'Ask your teacher in the app: there they can see which word or task your question is about.',
   teacherReplied: 'Your teacher answered your question.',
   reminder: (n) => `Time to review: ${n} ${n === 1 ? 'card is' : 'cards are'} waiting for you.`,
+  deckAssigned: (n) => `Your teacher sent new words: ${n} ${n === 1 ? 'card' : 'cards'}.`,
+  testAssigned: (n) => `Your teacher sent a mini test: ${n} ${n === 1 ? 'word' : 'words'}.`,
   categories: { vocabulary: 'vocabulary', grammar: 'grammar', homework: 'homework', lesson: 'lesson', other: 'other' },
 };
 

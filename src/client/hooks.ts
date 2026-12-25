@@ -18,6 +18,8 @@ export const keys = {
   threads: ['threads'] as const,
   progress: (days: number) => ['progress', days] as const,
   practice: (id: string) => ['practice', id] as const,
+  decks: ['decks'] as const,
+  deck: (id: string) => ['decks', id] as const,
 };
 
 export function useMe() {
@@ -140,5 +142,15 @@ export function useRefreshLearning() {
     void qc.invalidateQueries({ queryKey: keys.allWords });
     void qc.invalidateQueries({ queryKey: ['word'] });
     void qc.invalidateQueries({ queryKey: ['progress'] });
+    void qc.invalidateQueries({ queryKey: keys.decks });
   };
+}
+
+/** Sets the teacher sent (stage T3). The demo has none. */
+export function useDecks() {
+  return useQuery({ queryKey: keys.decks, queryFn: () => api().call('get_decks') });
+}
+
+export function useDeck(id: string) {
+  return useQuery({ queryKey: keys.deck(id), queryFn: () => api().call('get_decks_id', { path: { id } }) });
 }

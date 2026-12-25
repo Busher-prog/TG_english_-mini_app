@@ -147,8 +147,8 @@ test('later sections say which stage brings them', async ({ page, context }) => 
   await signIn(context);
   await page.goto('/teacher/payments');
   await expect(page.getByText('Этап T6')).toBeVisible();
-  await page.getByRole('link', { name: 'Карточки' }).click();
-  await expect(page.getByText('Этап T3')).toBeVisible();
+  await page.getByRole('link', { name: 'Задания' }).click();
+  await expect(page.getByText('Этап T4')).toBeVisible();
   await page.getByRole('link', { name: 'Настройки' }).click();
   await page.getByRole('tab', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

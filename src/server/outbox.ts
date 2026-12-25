@@ -19,7 +19,9 @@ export type OutboxEvent =
   /** To the student: the teacher answered. No text of the answer goes to Telegram. */
   | { kind: 'answer'; threadId: string }
   /** To the student: daily practice reminder for a local date. */
-  | { kind: 'reminder'; date: string };
+  | { kind: 'reminder'; date: string }
+  /** To the student: the teacher sent a set of cards (one message per sending). */
+  | { kind: 'deck'; assignmentId: string };
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 2 * 60_000;
@@ -148,6 +150,21 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
     const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
     if (end > now) return { later: end };
     return { send: { chat_id: s.telegram_id, text: t.reminder(left), reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, '/learn/home') } } };
+  }
+
+  if (e.kind === 'deck') {
+    const { rows: sent } = await pool.query<{ mode: string; n: number }>(
+      `SELECT a.mode, jsonb_array_length(a.items)::int AS n FROM learning.deck_assignments a
+         JOIN learning.deck_recipients r ON r.assignment_id = a.id AND r.student_id = $2
+        WHERE a.id = $1 AND a.revoked_at IS NULL`,
+      [e.assignmentId, row.student_id],
+    );
+    const d = sent[0];
+    if (!d) return { skip: 'revoked' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    const text = d.mode === 'test' ? t.testAssigned(d.n) : t.deckAssigned(d.n);
+    return { send: { chat_id: s.telegram_id, text, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/decks/${e.assignmentId}`) } } };
   }
 
   const thread = await pool.query('SELECT 1 FROM learning.threads WHERE id = $1 AND student_id = $2', [e.threadId, row.student_id]);

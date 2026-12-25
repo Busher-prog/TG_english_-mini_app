@@ -179,7 +179,7 @@ const CREATE: { key: CabinetKey; href?: string }[] = [
   { key: 'create.student', href: `${BASE}/students/new` },
   { key: 'create.group', href: `${BASE}/students?group=new` },
   { key: 'create.lesson' },
-  { key: 'create.deck' },
+  { key: 'create.deck', href: `${BASE}/cards/new` },
   { key: 'create.assignment' },
   { key: 'create.event' },
   { key: 'create.payment' },

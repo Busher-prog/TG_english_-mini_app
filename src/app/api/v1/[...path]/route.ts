@@ -41,7 +41,16 @@ function match(method: string, pathname: string): Match | 'method' | null {
 }
 
 /** Writes that queue a Telegram notification. */
-const NOTIFYING: ReadonlySet<OperationId> = new Set(['post_threads', 'post_threads_id_messages', 'post_teacher_threads_id_messages']);
+const NOTIFYING: ReadonlySet<OperationId> = new Set([
+  'post_threads',
+  'post_threads_id_messages',
+  'post_teacher_threads_id_messages',
+  'post_teacher_decks_id_assign',
+  'post_teacher_students_id_minitest',
+]);
+
+/** POST only because of a large body: they write nothing, so no Idempotency-Key. */
+const READS: ReadonlySet<OperationId> = new Set(['post_teacher_decks_id_preview']);
 
 function error(status: number, code: string, message: string, requestId = newId()) {
   return NextResponse.json({ code, message, requestId }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -70,7 +79,8 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
     }
   }
   const key = request.headers.get('Idempotency-Key');
-  if (method !== 'GET' && !key && op !== 'post_auth_telegram') return error(422, 'VALIDATION', 'Idempotency-Key header is required');
+  const reads = method === 'GET' || READS.has(op);
+  if (!reads && !key && op !== 'post_auth_telegram') return error(422, 'VALIDATION', 'Idempotency-Key header is required');
 
   const query = Object.fromEntries(request.nextUrl.searchParams);
   const origin = request.nextUrl.origin;
@@ -85,7 +95,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
         await ensureTeacher(sql, teacher);
         const context = { sql, teacherId: teacher.id, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot() };
         const run = teacherHandlers[op]!;
-        if (method === 'GET') return run(context);
+        if (reads) return run(context);
         return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => run(context), !UNCACHED.has(op));
       });
     } else {
@@ -93,7 +103,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
       result = await tx(async (sql) => {
         const student = await authenticate(sql, authorization, now);
         const context = { sql, student, now, path: found.path, query, body };
-        if (method === 'GET') return studentHandlers[op]!(context);
+        if (reads) return studentHandlers[op]!(context);
         return idempotent(sql, `student:${student.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => studentHandlers[op]!(context));
       });
     }

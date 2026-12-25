@@ -1,8 +1,12 @@
 import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
+import * as cards from './services/cards';
+import * as decks from './services/decks';
 import * as groups from './services/groups';
+import * as app from './services/student-app';
 import * as students from './services/students';
 import * as threads from './services/threads';
+import * as words from './services/words';
 import type { Bot } from './telegram/api';
 import * as telegram from './telegram/setup';
 
@@ -37,6 +41,26 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_students_id_invite: (c) => students.inviteStudent(c.sql, c.teacherId, c.path.id, c.botUsername, c.now),
   get_teacher_students_id_notes: (c) => students.getNotes(c.sql, c.teacherId, c.path.id, c.now),
   put_teacher_students_id_notes: (c) => students.putNotes(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_students_id_progress: async (c) => {
+    const s = await students.getStudent(c.sql, c.teacherId, c.path.id, c.now);
+    return app.stats(c.sql, { id: s.id, teacherId: c.teacherId, timezone: s.profile.timezone, dailyLimit: s.profile.dailyLimit }, num(c.query.days) ?? 30, c.now);
+  },
+  get_teacher_students_id_words: async (c) => {
+    const s = await students.getStudent(c.sql, c.teacherId, c.path.id, c.now);
+    return words.listWords(c.sql, s.id, { ...c.query, offset: num(c.query.offset), limit: num(c.query.limit) });
+  },
+  get_teacher_students_id_cards: (c) => cards.cardReport(c.sql, c.teacherId, c.path.id, c.query.filter, c.now),
+  get_teacher_students_id_words_wordid_answers: (c) => cards.answerLog(c.sql, c.teacherId, c.path.id, c.path.wordId, c.now),
+  post_teacher_students_id_minitest: (c) => cards.miniTest(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_decks: (c) => decks.listDecks(c.sql, c.teacherId, c.query.q),
+  post_teacher_decks: (c) => decks.createDeck(c.sql, c.teacherId, c.body as never, c.now),
+  get_teacher_decks_id: (c) => decks.getDeck(c.sql, c.teacherId, c.path.id),
+  put_teacher_decks_id: (c) => decks.updateDeck(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  delete_teacher_decks_id: (c) => decks.deleteDeck(c.sql, c.teacherId, c.path.id, c.now),
+  post_teacher_decks_id_preview: (c) => decks.previewAssign(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_decks_id_assign: (c) => decks.assignDeck(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_decks_id_sync: (c) => decks.syncDeck(c.sql, c.teacherId, c.path.id),
+  delete_teacher_deck_assignments_id: (c) => decks.revokeSending(c.sql, c.teacherId, c.path.id, c.now),
   get_teacher_groups: (c) => groups.listGroups(c.sql, c.teacherId),
   post_teacher_groups: (c) => groups.createGroup(c.sql, c.teacherId, c.body, c.now),
   put_teacher_groups_id: (c) => groups.updateGroup(c.sql, c.teacherId, c.path.id, c.body, c.now),

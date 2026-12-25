@@ -19,6 +19,10 @@ export const tkeys = {
   threads: (studentId?: string) => ['t', 'threads', studentId ?? ''] as const,
   groups: ['t', 'groups'] as const,
   telegram: ['t', 'telegram'] as const,
+  decks: (q: string) => ['t', 'decks', q] as const,
+  deck: (id: string) => ['t', 'deck', id] as const,
+  cards: (id: string, filter: string) => ['t', 'cards', id, filter] as const,
+  answers: (id: string, wordId: string) => ['t', 'answers', id, wordId] as const,
 };
 
 const call = <K extends OperationId>(op: K, args?: CallArgs<K>) => teacherApi().call(op, args);
@@ -87,5 +91,42 @@ export function useTeacherWrite<K extends OperationId>(op: K) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: tkeys.all });
     },
+  });
+}
+
+export function useDecks(q = '') {
+  return useQuery({ queryKey: tkeys.decks(q), queryFn: () => call('get_teacher_decks', { query: q ? { q } : {} }), placeholderData: keepPreviousData });
+}
+
+export function useDeck(id: string) {
+  // The editor keeps its own copy: a background refetch must not reset what the teacher is typing.
+  return useQuery({ queryKey: tkeys.deck(id), queryFn: () => call('get_teacher_decks_id', { path: { id } }), refetchOnWindowFocus: false });
+}
+
+/** A student's cards with the teacher's lists; refreshed every 30 s while open (TEACHER_SPEC §5). */
+export function useCardReport(id: string, filter: 'all' | 'difficult' | 'mistakes' | 'check') {
+  return useQuery({
+    queryKey: tkeys.cards(id, filter),
+    queryFn: () => call('get_teacher_students_id_cards', { path: { id }, query: { filter } }),
+    refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAnswerLog(id: string, wordId: string | null) {
+  return useQuery({
+    queryKey: tkeys.answers(id, wordId ?? ''),
+    queryFn: () => call('get_teacher_students_id_words_wordid_answers', { path: { id, wordId: wordId! } }),
+    enabled: Boolean(wordId),
+  });
+}
+
+/** Who would get a set: computed on the server, writes nothing. */
+export function useAssignPreview(deckId: string, studentIds: string[], groupIds: string[]) {
+  return useQuery({
+    queryKey: ['t', 'preview', deckId, [...studentIds].sort(), [...groupIds].sort()],
+    queryFn: () => call('post_teacher_decks_id_preview', { path: { id: deckId }, body: { studentIds, groupIds } }),
+    enabled: studentIds.length + groupIds.length > 0,
+    placeholderData: keepPreviousData,
   });
 }
