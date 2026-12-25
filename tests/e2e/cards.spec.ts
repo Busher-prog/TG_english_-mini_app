@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { signInitData } from '../../src/server/telegram/init-data';
+import { middayZone } from './daytime';
 
 /**
  * Stage T3 end to end on a real PostgreSQL: «назначил → ответил → увидел». The teacher builds a set
@@ -51,7 +52,7 @@ test('teacher sends a set → student practises → teacher sees ratings, progre
   // A connected student (invite + the bot button), through the cabinet API.
   const created = await page.request.post('/api/v1/teacher/students', {
     headers: { 'Idempotency-Key': randomUUID() },
-    data: { firstName: 'Тимур', level: 'A2', native: 'ru', ui: 'ru', timezone: 'Europe/Kyiv', dailyLimit: 10, active: true },
+    data: { firstName: 'Тимур', level: 'A2', native: 'ru', ui: 'ru', timezone: middayZone(), dailyLimit: 10, active: true },
   });
   const student = (await created.json()) as { id: string };
   const invite = (await (await page.request.post(`/api/v1/teacher/students/${student.id}/invite`, { headers: { 'Idempotency-Key': randomUUID() } })).json()) as { url: string };

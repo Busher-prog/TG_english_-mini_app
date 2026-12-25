@@ -925,6 +925,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_assignments_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assignments/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records that the student viewed the assignment. Repeats change nothing. */
+        post: operations["post_assignments_id_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/works": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_works"];
+        put?: never;
+        post: operations["post_teacher_works"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/works/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_works_id"];
+        put: operations["put_teacher_works_id"];
+        post?: never;
+        /** @description Withdraws the assignment. Attempts already submitted stay in the history. */
+        delete: operations["delete_teacher_works_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1102,6 +1168,10 @@ export interface components {
             version: number;
             publishedVersion?: number;
             draft: components["schemas"]["Draft"];
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
         };
         Version: {
             version: number;
@@ -1114,6 +1184,7 @@ export interface components {
             wordIds: string[];
             /** Format: uuid */
             assignmentId?: string;
+            assignmentIds?: string[];
         };
         Start: {
             /** @enum {string} */
@@ -1208,6 +1279,23 @@ export interface components {
             state: "todo" | "submitted" | "returned" | "checked";
             overdue: boolean;
             submissions: components["schemas"]["Submission"][];
+            kind?: components["schemas"]["WorkKind"];
+            status?: components["schemas"]["AssignmentStatus"];
+            /** Format: uuid */
+            workId?: string;
+            /**
+             * Format: uuid
+             * @description The set sent with a cards or test assignment: GET /decks/{deckId}.
+             */
+            deckId?: string;
+            passPercent?: number;
+            practiced?: number;
+            total?: number;
+            bestScore?: number;
+            /** Format: date-time */
+            assignedAt?: string;
+            /** Format: date-time */
+            openedAt?: string;
         };
         Assign: {
             studentIds: string[];
@@ -1242,6 +1330,8 @@ export interface components {
             category: string;
             context?: components["schemas"]["Context"];
             messages: components["schemas"]["Message"][];
+            /** @description Title of the word, lesson or assignment the question is about. */
+            contextTitle?: string;
         };
         Day: {
             /** Format: date */
@@ -1302,6 +1392,8 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
+            name?: string;
+            mime?: string;
         };
         Generate: {
             /** Format: uuid */
@@ -1422,6 +1514,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             revokedAt?: string;
+            /**
+             * Format: date-time
+             * @description The sending opens later: cards are copied and the message goes out then.
+             */
+            opensAt?: string;
         };
         SyncResult: {
             updated: number;
@@ -1499,11 +1596,102 @@ export interface components {
             learned: number;
             /** @description Best full test attempt on this set, percent. */
             bestScore?: number;
-            /** @description Practice — every card answered at least once; test — a full attempt with at least 80%. */
+            /** @description Practice — every card answered at least once; test — a full attempt with at least passPercent. */
             passed: boolean;
             wordIds: string[];
             /** Format: date-time */
             createdAt: string;
+            passPercent?: number;
+        };
+        /**
+         * @description cards — practise every card of a set at least once; test — a full test on a set with at least passPercent; text, audio, file — a written answer, a recording, a photo or PDF that the teacher reviews.
+         * @enum {string}
+         */
+        WorkKind: "cards" | "test" | "text" | "audio" | "file";
+        /**
+         * @description Per student. opened — the student viewed the assignment (a delivered message does not count); in_progress — started practising a set; accepted — reviewed, or the condition of a set is met. Overdue is reported separately.
+         * @enum {string}
+         */
+        AssignmentStatus: "assigned" | "opened" | "in_progress" | "submitted" | "returned" | "accepted";
+        WorkInput: {
+            kind: components["schemas"]["WorkKind"];
+            title: string;
+            instructions?: string;
+            fileIds: string[];
+            /**
+             * Format: uuid
+             * @description Library set, required for cards and test.
+             */
+            deckId?: string;
+            /** @description Test threshold, 1–100, default 80. */
+            passPercent?: number;
+            /** Format: uuid */
+            lessonId?: string;
+            /**
+             * Format: date-time
+             * @description Hidden from students and no message until then.
+             */
+            opensAt?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            studentIds: string[];
+            groupIds: string[];
+            /** @description Save as a template: nothing is issued. */
+            template?: boolean;
+        };
+        /** @description Text, materials and due date. Kind, set and recipients do not change. */
+        WorkUpdate: {
+            title: string;
+            instructions?: string;
+            fileIds: string[];
+            /** Format: date-time */
+            dueAt?: string;
+        };
+        WorkStudent: {
+            /** Format: uuid */
+            studentId: string;
+            name: string;
+            /** Format: uuid */
+            assignmentId: string;
+            status: components["schemas"]["AssignmentStatus"];
+            overdue: boolean;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            submittedAt?: string;
+            attempts: number;
+            practiced?: number;
+            total?: number;
+            bestScore?: number;
+        };
+        Work: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WorkKind"];
+            title: string;
+            instructions: string;
+            fileIds: string[];
+            /** Format: uuid */
+            deckId?: string;
+            deckTitle?: string;
+            /** Format: uuid */
+            deckAssignmentId?: string;
+            passPercent?: number;
+            /** Format: uuid */
+            lessonId?: string;
+            lessonTitle?: string;
+            /** Format: date-time */
+            opensAt?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            groupIds: string[];
+            template: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt?: string;
+            students: components["schemas"]["WorkStudent"][];
+            toReview: number;
         };
     };
     responses: never;
@@ -3042,6 +3230,9 @@ export interface operations {
                 offset?: number;
                 limit?: number;
                 studentId?: string;
+                workId?: string;
+                lessonId?: string;
+                state?: "todo" | "submitted" | "returned" | "checked";
             };
             header?: never;
             path?: never;
@@ -3865,6 +4056,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeckAssignment"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_assignments_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_assignments_id_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_works: {
+        parameters: {
+            query?: {
+                q?: string;
+                view?: "active" | "templates" | "archived";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_works: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_works_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_works_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_works_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

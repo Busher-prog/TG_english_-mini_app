@@ -21,7 +21,17 @@ export type OutboxEvent =
   /** To the student: daily practice reminder for a local date. */
   | { kind: 'reminder'; date: string }
   /** To the student: the teacher sent a set of cards (one message per sending). */
-  | { kind: 'deck'; assignmentId: string };
+  | { kind: 'deck'; assignmentId: string }
+  /** To the student: a lesson was published for them (first publication only). */
+  | { kind: 'lesson'; lessonId: string }
+  /** To the student: a new assignment (sent when it opens). assignmentId is the student's row. */
+  | { kind: 'work'; assignmentId: string }
+  /** To the student: the assignment is due in 24 hours and is not done. */
+  | { kind: 'due'; assignmentId: string }
+  /** To the student: the teacher accepted or returned the latest attempt. No comment text goes to Telegram. */
+  | { kind: 'review'; assignmentId: string; decision: 'checked' | 'returned' }
+  /** To the teacher: a student submitted an attempt. */
+  | { kind: 'submission'; assignmentId: string; submissionId: string };
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 2 * 60_000;
@@ -130,6 +140,7 @@ function webAppButton(text: string, appUrl: string, path: string) {
 async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Promise<Plan> {
   const e = row.event;
   if (e.kind === 'question') return composeQuestion(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'submission') return composeSubmission(pool, row.teacher_id, e, appUrl);
 
   const { rows } = await pool.query<StudentInfo>(
     'SELECT telegram_id, active, archived_at, timezone, daily_limit, settings, profile FROM learning.students WHERE id = $1',
@@ -153,18 +164,45 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
   }
 
   if (e.kind === 'deck') {
-    const { rows: sent } = await pool.query<{ mode: string; n: number }>(
-      `SELECT a.mode, jsonb_array_length(a.items)::int AS n FROM learning.deck_assignments a
+    const { rows: sent } = await pool.query<{ mode: string; n: number; opened: boolean }>(
+      `SELECT a.mode, jsonb_array_length(a.items)::int AS n, a.opened FROM learning.deck_assignments a
          JOIN learning.deck_recipients r ON r.assignment_id = a.id AND r.student_id = $2
         WHERE a.id = $1 AND a.revoked_at IS NULL`,
       [e.assignmentId, row.student_id],
     );
     const d = sent[0];
     if (!d) return { skip: 'revoked' };
+    if (!d.opened) return { later: new Date(now.getTime() + 5 * 60_000) };
     const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
     if (end > now) return { later: end };
     const text = d.mode === 'test' ? t.testAssigned(d.n) : t.deckAssigned(d.n);
     return { send: { chat_id: s.telegram_id, text, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/decks/${e.assignmentId}`) } } };
+  }
+
+  if (e.kind === 'lesson') {
+    const found = await pool.query(
+      'SELECT 1 FROM learning.recipients r JOIN learning.lessons l ON l.id = r.lesson_id WHERE r.lesson_id = $1 AND r.student_id = $2 AND l.published IS NOT NULL AND l.archived_at IS NULL',
+      [e.lessonId, row.student_id],
+    );
+    if (!found.rowCount) return { skip: 'lesson gone' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    return { send: { chat_id: s.telegram_id, text: t.lessonPublished, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/lessons/${e.lessonId}`) } } };
+  }
+
+  if (e.kind === 'work' || e.kind === 'due' || e.kind === 'review') {
+    const { rows: found } = await pool.query<{ state: string; opens_at: Date | null; due_at: Date | null; revoked_at: Date | null }>(
+      'SELECT state, opens_at, due_at, revoked_at FROM learning.assignments WHERE id = $1 AND student_id = $2',
+      [e.assignmentId, row.student_id],
+    );
+    const a = found[0];
+    if (!a || a.revoked_at) return { skip: 'assignment gone' };
+    if (a.opens_at && a.opens_at > now) return { later: a.opens_at };
+    if (e.kind === 'due' && (!['todo', 'returned'].includes(a.state) || !a.due_at || a.due_at <= now)) return { skip: 'done or past due' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    const text = e.kind === 'work' ? t.workAssigned : e.kind === 'due' ? t.workDue : e.decision === 'checked' ? t.workChecked : t.workReturned;
+    return { send: { chat_id: s.telegram_id, text, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/homework/${e.assignmentId}`) } } };
   }
 
   const thread = await pool.query('SELECT 1 FROM learning.threads WHERE id = $1 AND student_id = $2', [e.threadId, row.student_id]);
@@ -195,6 +233,26 @@ async function composeQuestion(pool: pg.Pool, teacherId: string | null, e: Extra
   const keyboard: unknown[][] = [[{ text: t.replyButton, callback_data: `r:${e.threadId}` }]];
   if (appUrl.startsWith('https://')) keyboard.push([{ text: t.cabinetButton, url: `${appUrl}/teacher/messages?thread=${e.threadId}` }]);
   return { send: { chat_id: r.telegram_id, text: `${t.question(name, t.categories[r.category] ?? r.category)}\n\n${body}`, reply_markup: { inline_keyboard: keyboard } } };
+}
+
+async function composeSubmission(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'submission' }>, appUrl: string): Promise<Plan> {
+  const { rows } = await pool.query<{ telegram_id: string | null; bot_locale: string; state: string; title: string; profile: StudentInfo['profile'] }>(
+    `SELECT t.telegram_id, t.bot_locale, a.state, a.content->>'title' AS title, s.profile
+       FROM learning.teachers t
+       JOIN learning.students s ON s.teacher_id = t.id
+       JOIN learning.assignments a ON a.student_id = s.id AND a.id = $2
+       JOIN learning.submissions sb ON sb.assignment_id = a.id AND sb.id = $3
+      WHERE t.id = $1`,
+    [teacherId, e.assignmentId, e.submissionId],
+  );
+  const r = rows[0];
+  if (!r) return { skip: 'assignment gone' };
+  if (!r.telegram_id) return { skip: 'teacher not linked' };
+  if (r.state !== 'submitted') return { skip: 'already reviewed' };
+  const t = texts(botLocale(r.bot_locale));
+  const name = [r.profile.firstName, r.profile.lastName ? `${r.profile.lastName.slice(0, 1)}.` : ''].filter(Boolean).join(' ');
+  const keyboard = appUrl.startsWith('https://') ? [[{ text: t.reviewButton, url: `${appUrl}/teacher/assignments?review=${e.assignmentId}` }]] : [];
+  return { send: { chat_id: r.telegram_id, text: t.submitted(name, r.title), reply_markup: { inline_keyboard: keyboard } } };
 }
 
 /** Cards a student could practise now: due reviews plus new words within the daily limit. */

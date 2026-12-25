@@ -1499,6 +1499,26 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: workId
+        in: query
+        required: false
+        schema: &id001
+          type: string
+          format: uuid
+      - name: lessonId
+        in: query
+        required: false
+        schema: *id001
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - todo
+          - submitted
+          - returned
+          - checked
       responses:
         '200':
           description: Success
@@ -2263,6 +2283,186 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MiniTest'
+  /assignments/{id}:
+    get:
+      operationId: get_assignments_id
+      tags:
+      - student
+      parameters:
+      - &id002
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /assignments/{id}/open:
+    post:
+      operationId: post_assignments_id_open
+      description: Records that the student viewed the assignment. Repeats change nothing.
+      tags:
+      - student
+      parameters:
+      - *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/works:
+    get:
+      operationId: get_teacher_works
+      tags:
+      - teacher
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - active
+          - templates
+          - archived
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Work'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_works
+      tags:
+      - teacher
+      parameters:
+      - &id003
+        name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkInput'
+  /teacher/works/{id}:
+    get:
+      operationId: get_teacher_works_id
+      tags:
+      - teacher
+      parameters:
+      - *id002
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_works_id
+      tags:
+      - teacher
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Work'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkUpdate'
+    delete:
+      operationId: delete_teacher_works_id
+      description: Withdraws the assignment. Attempts already submitted stay in the history.
+      tags:
+      - teacher
+      parameters:
+      - *id002
+      - *id003
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   schemas:
     Error:
@@ -2756,6 +2956,10 @@ components:
           type: integer
         draft:
           $ref: '#/components/schemas/Draft'
+        publishedAt: &id004
+          type: string
+          format: date-time
+        updatedAt: *id004
       required:
       - id
       - version
@@ -2787,6 +2991,9 @@ components:
         assignmentId:
           type: string
           format: uuid
+        assignmentIds:
+          type: array
+          items: *id001
       required:
       - id
       - version
@@ -3023,6 +3230,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Submission'
+        kind:
+          $ref: '#/components/schemas/WorkKind'
+        status:
+          $ref: '#/components/schemas/AssignmentStatus'
+        workId: *id001
+        deckId:
+          type: string
+          format: uuid
+          description: 'The set sent with a cards or test assignment: GET /decks/{deckId}.'
+        passPercent:
+          type: integer
+        practiced:
+          type: integer
+        total:
+          type: integer
+        bestScore:
+          type: integer
+        assignedAt: *id004
+        openedAt: *id004
       required:
       - id
       - studentId
@@ -3119,6 +3345,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Message'
+        contextTitle:
+          type: string
+          description: Title of the word, lesson or assignment the question is about.
       required:
       - id
       - studentId
@@ -3284,6 +3513,10 @@ components:
         expiresAt:
           type: string
           format: date-time
+        name:
+          type: string
+        mime:
+          type: string
       required:
       - url
       - expiresAt
@@ -3596,6 +3829,10 @@ components:
         revokedAt:
           type: string
           format: date-time
+        opensAt:
+          type: string
+          format: date-time
+          description: 'The sending opens later: cards are copied and the message goes out then.'
       required:
       - id
       - deckId
@@ -3802,7 +4039,7 @@ components:
           description: Best full test attempt on this set, percent.
         passed:
           type: boolean
-          description: Practice — every card answered at least once; test — a full attempt with at least 80%.
+          description: Practice — every card answered at least once; test — a full attempt with at least passPercent.
         wordIds:
           type: array
           items:
@@ -3811,6 +4048,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        passPercent:
+          type: integer
       required:
       - id
       - title
@@ -3821,6 +4060,160 @@ components:
       - passed
       - wordIds
       - createdAt
+    WorkKind:
+      type: string
+      enum:
+      - cards
+      - test
+      - text
+      - audio
+      - file
+      description: cards — practise every card of a set at least once; test — a full test on a set with at least passPercent; text, audio, file — a written answer, a recording, a photo or PDF that the teacher reviews.
+    AssignmentStatus:
+      type: string
+      enum:
+      - assigned
+      - opened
+      - in_progress
+      - submitted
+      - returned
+      - accepted
+      description: Per student. opened — the student viewed the assignment (a delivered message does not count); in_progress — started practising a set; accepted — reviewed, or the condition of a set is met. Overdue is reported separately.
+    WorkInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/WorkKind'
+        title:
+          type: string
+        instructions:
+          type: string
+        fileIds:
+          type: array
+          items: *id001
+        deckId:
+          type: string
+          format: uuid
+          description: Library set, required for cards and test.
+        passPercent:
+          type: integer
+          description: Test threshold, 1–100, default 80.
+        lessonId: *id001
+        opensAt:
+          type: string
+          format: date-time
+          description: Hidden from students and no message until then.
+        dueAt: *id004
+        studentIds:
+          type: array
+          items: *id001
+        groupIds:
+          type: array
+          items: *id001
+        template:
+          type: boolean
+          description: 'Save as a template: nothing is issued.'
+      required:
+      - kind
+      - title
+      - fileIds
+      - studentIds
+      - groupIds
+    WorkUpdate:
+      type: object
+      additionalProperties: false
+      description: Text, materials and due date. Kind, set and recipients do not change.
+      properties:
+        title:
+          type: string
+        instructions:
+          type: string
+        fileIds:
+          type: array
+          items: *id001
+        dueAt: *id004
+      required:
+      - title
+      - fileIds
+    WorkStudent:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id001
+        name:
+          type: string
+        assignmentId: *id001
+        status:
+          $ref: '#/components/schemas/AssignmentStatus'
+        overdue:
+          type: boolean
+        openedAt: *id004
+        submittedAt: *id004
+        attempts:
+          type: integer
+        practiced:
+          type: integer
+        total:
+          type: integer
+        bestScore:
+          type: integer
+      required:
+      - studentId
+      - name
+      - assignmentId
+      - status
+      - overdue
+      - attempts
+    Work:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        kind:
+          $ref: '#/components/schemas/WorkKind'
+        title:
+          type: string
+        instructions:
+          type: string
+        fileIds:
+          type: array
+          items: *id001
+        deckId: *id001
+        deckTitle:
+          type: string
+        deckAssignmentId: *id001
+        passPercent:
+          type: integer
+        lessonId: *id001
+        lessonTitle:
+          type: string
+        opensAt: *id004
+        dueAt: *id004
+        groupIds:
+          type: array
+          items: *id001
+        template:
+          type: boolean
+        createdAt: *id004
+        revokedAt: *id004
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkStudent'
+        toReview:
+          type: integer
+      required:
+      - id
+      - kind
+      - title
+      - instructions
+      - fileIds
+      - groupIds
+      - template
+      - createdAt
+      - students
+      - toReview
   securitySchemes:
     Bearer:
       type: http

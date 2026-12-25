@@ -331,6 +331,19 @@ const en = {
   'time.hoursAgo': '{n} h ago',
   'time.minutesAgo': '{n} min ago',
   'time.justNow': 'just now',
+  'files.tooBig': "The file is over 10 MB",
+  'files.record': "Record",
+  'files.stop': "Stop {s}",
+  'files.micDenied': "No access to the microphone. Allow it or attach a recording.",
+  'hw.inProgress': "In progress",
+  'hw.cardsRule': "Go through every card of the set — the task is accepted automatically.",
+  'hw.testRule': "Take the full test and score at least {n}%. You can retake it.",
+  'hw.practiced': "Cards done: {n} of {total}",
+  'hw.best': "Best test: {n}%",
+  'hw.openSet': "Open the set",
+  'hw.openSetAgain': "Practise again",
+  'hw.audioHint': "Record your voice or attach an audio file.",
+  'hw.fileHint': "Attach a photo or a PDF.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -654,6 +667,19 @@ const uk: Dict = {
   'time.hoursAgo': '{n} год тому',
   'time.minutesAgo': '{n} хв тому',
   'time.justNow': 'щойно',
+  'files.tooBig': "Файл більший за 10 МБ",
+  'files.record': "Записати",
+  'files.stop': "Стоп {s}",
+  'files.micDenied': "Немає доступу до мікрофона. Дозволь його або прикріпи запис.",
+  'hw.inProgress': "У роботі",
+  'hw.cardsRule': "Пройди всі картки набору — завдання зарахується автоматично.",
+  'hw.testRule': "Пройди повний тест не нижче {n}%. Перескладати можна.",
+  'hw.practiced': "Пройдено карток: {n} з {total}",
+  'hw.best': "Найкращий тест: {n}%",
+  'hw.openSet': "Відкрити набір",
+  'hw.openSetAgain': "Повторити ще",
+  'hw.audioHint': "Запиши голос або прикріпи аудіофайл.",
+  'hw.fileHint': "Прикріпи фото або PDF.",
 };
 
 const ru: Dict = {
@@ -974,6 +1000,19 @@ const ru: Dict = {
   'time.hoursAgo': '{n} ч назад',
   'time.minutesAgo': '{n} мин назад',
   'time.justNow': 'только что',
+  'files.tooBig': "Файл больше 10 МБ",
+  'files.record': "Записать",
+  'files.stop': "Стоп {s}",
+  'files.micDenied': "Нет доступа к микрофону. Разреши его или прикрепи запись.",
+  'hw.inProgress': "В работе",
+  'hw.cardsRule': "Пройди все карточки набора — задание засчитается автоматически.",
+  'hw.testRule': "Пройди полный тест не ниже {n}%. Пересдавать можно.",
+  'hw.practiced': "Пройдено карточек: {n} из {total}",
+  'hw.best': "Лучший тест: {n}%",
+  'hw.openSet': "Открыть набор",
+  'hw.openSetAgain': "Повторить ещё",
+  'hw.audioHint': "Запиши голос или прикрепи аудиофайл.",
+  'hw.fileHint': "Прикрепи фото или PDF.",
 };
 
 export type Locale = 'en' | 'uk' | 'ru';

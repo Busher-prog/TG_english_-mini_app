@@ -24,6 +24,7 @@ export function HomeworkStatus({ assignment }: { assignment: Assignment }) {
     case 'checked':
       return <Badge variant="success">{t('hw.checked')}</Badge>;
     default:
+      if (assignment.status === 'in_progress') return <Badge variant="info">{t('hw.inProgress')}</Badge>;
       return <Badge variant="muted">{t('hw.todo')}</Badge>;
   }
 }

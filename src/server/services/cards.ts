@@ -2,7 +2,8 @@ import type { AnswerLog, CardReport, CardRow, DeckAssignment, MiniTest, Term } f
 import { isDifficult, isRemembered, type Rating } from '@/domain/srs';
 import type { Sql } from '../db';
 import { fail } from '../errors';
-import { assignDeck, createDeck, studentDecks } from './decks';
+import { createDeck, studentDecks } from './decks';
+import { assignDeckFromLibrary } from './works';
 import { getStudent, UUID } from './students';
 import { toWord, wordRows, type WordRow } from './words';
 
@@ -165,5 +166,5 @@ export async function miniTest(sql: Sql, teacherId: string, studentId: unknown, 
   const date = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', timeZone: student.profile.timezone }).format(now);
   const title = `${MINITEST_TITLE[rows[0]?.bot_locale ?? 'ru'] ?? MINITEST_TITLE.ru} · ${student.profile.firstName} · ${date}`;
   const deck = await createDeck(sql, teacherId, { title, native: student.profile.native, items: words.map((w) => ({ term: w.content as Term })) }, now);
-  return assignDeck(sql, teacherId, deck.id, { studentIds: [student.id], groupIds: [], mode: 'test', ...(body?.dueAt ? { dueAt: body.dueAt } : {}) }, now);
+  return assignDeckFromLibrary(sql, teacherId, deck.id, { studentIds: [student.id], groupIds: [], mode: 'test', ...(body?.dueAt ? { dueAt: body.dueAt } : {}) }, now);
 }

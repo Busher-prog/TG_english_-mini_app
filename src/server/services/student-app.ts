@@ -9,6 +9,8 @@ import { verifyInitData } from '../telegram/init-data';
 import { dueWords, newAllowance, newWords } from './practice';
 import { getStudent, hashToken } from './students';
 import { wordRows } from './words';
+import { latestLesson } from './lessons';
+import { upcoming } from './works';
 
 /**
  * The student's side of the server: Telegram sign-in, the bearer session and the parts of the Mini
@@ -95,7 +97,7 @@ export async function putSettings(sql: Sql, p: StudentPrincipal, body: Partial<S
   return settings;
 }
 
-/** Progress over the stored words and practice history (SPEC §11). Homework counts arrive with T4. */
+/** Progress over the stored words, practice history and submitted work (SPEC §11). */
 export async function stats(sql: Sql, p: StudentPrincipal, days: number, now: Date): Promise<Stats> {
   if (!Number.isInteger(days) || days < 1 || days > 365) throw fail(422, 'VALIDATION', 'days must be 1–365');
   const today = localDate(now, p.timezone);
@@ -123,12 +125,21 @@ export async function stats(sql: Sql, p: StudentPrincipal, days: number, now: Da
        FROM learning.answers WHERE student_id = $1`,
     [p.id],
   );
+  const submitted = await sql.query<{ day: string }>(
+    `SELECT DISTINCT ${day('sb.submitted_at')} AS day FROM learning.submissions sb JOIN learning.assignments a ON a.id = sb.assignment_id WHERE a.student_id = $1`,
+    [p.id, p.timezone],
+  );
+  const homework = await sql.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM learning.assignments WHERE student_id = $1 AND revoked_at IS NULL AND state IN ('submitted', 'checked')`,
+    [p.id],
+  );
   const byDay = new Map(answers.rows.map((r) => [r.day, r]));
+  const submittedDays = new Set(submitted.rows.map((r) => r.day));
   const dailyDays = new Set(daily.rows.map((r) => r.day));
   const addedBy = new Map(added.rows.map((r) => [r.day, r.n]));
   const qualified = new Set<string>();
-  for (const d of new Set([...byDay.keys(), ...dailyDays])) {
-    if (qualifies({ dailyFinished: dailyDays.has(d), cardAnswers: byDay.get(d)?.cards ?? 0, submitted: false })) qualified.add(d);
+  for (const d of new Set([...byDay.keys(), ...dailyDays, ...submittedDays])) {
+    if (qualifies({ dailyFinished: dailyDays.has(d), cardAnswers: byDay.get(d)?.cards ?? 0, submitted: submittedDays.has(d) })) qualified.add(d);
   }
   const list: Day[] = [];
   for (let d = from; d <= today; d = addDays(d, 1)) {
@@ -145,7 +156,7 @@ export async function stats(sql: Sql, p: StudentPrincipal, days: number, now: Da
     sessions: t.sessions,
     correct: t.correct,
     tested: t.tested,
-    homeworkDone: 0,
+    homeworkDone: homework.rows[0]?.n ?? 0,
     days: list,
   };
 }
@@ -160,5 +171,16 @@ export async function home(sql: Sql, p: StudentPrincipal, now: Date): Promise<Ho
     [p.id, dayStart],
   );
   const completedToday = rows[0]?.n ?? 0;
-  return { student: await me(sql, p, now), stats: await stats(sql, p, 30, now), due, new: fresh, completedToday, target: completedToday + due + fresh };
+  const latest = await latestLesson(sql, p.id, now);
+  const next = await upcoming(sql, p.id, now);
+  return {
+    student: await me(sql, p, now),
+    stats: await stats(sql, p, 30, now),
+    due,
+    new: fresh,
+    completedToday,
+    target: completedToday + due + fresh,
+    ...(latest ? { latest } : {}),
+    ...(next ? { upcoming: next } : {}),
+  };
 }

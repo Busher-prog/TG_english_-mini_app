@@ -45,7 +45,9 @@ export default function LessonPage() {
   const c = l.content;
   const textBlocks = c.blocks.filter((b): b is Block & { kind: keyof typeof BLOCK_META } => b.kind !== 'link');
   const links = c.blocks.filter((b) => b.kind === 'link');
-  const hw = l.assignmentId ? assignments.data?.find((a) => a.id === l.assignmentId) : undefined;
+  const ids = l.assignmentIds ?? (l.assignmentId ? [l.assignmentId] : []);
+  const works = (assignments.data ?? []).filter((a) => ids.includes(a.id));
+  const hw = works[0];
   const n = numbers.get(l.id);
 
   return (
@@ -131,7 +133,33 @@ export default function LessonPage() {
         </section>
       )}
 
-      {c.homework && (
+      {works.length > 1 || (works.length === 1 && !c.homework) ? (
+        <section>
+          <SectionTitle>{t('lesson.homework')}</SectionTitle>
+          <ul className="space-y-3">
+            {works.map((a) => (
+              <li key={a.id}>
+                <Link href={`/learn/homework/${a.id}`} className="block">
+                  <Card className="flex items-center gap-4 p-5 transition-colors hover:bg-muted/40">
+                    <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-warning-soft text-warning">
+                      <PenLine className="size-6" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-semibold">{a.task.title}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                        <HomeworkStatus assignment={a} />
+                        <span>{a.task.dueAt ? t('hw.due', { date: formatInstantDate(a.task.dueAt, dateLocale, timeZone, { day: 'numeric', month: 'short' }) }) : t('hw.noDue')}</span>
+                      </div>
+                    </div>
+                    <ArrowRight className="size-5 text-muted-foreground" />
+                  </Card>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        c.homework && (
         <section>
           <SectionTitle>{t('lesson.homework')}</SectionTitle>
           <Link href={hw ? `/learn/homework/${hw.id}` : '/learn/homework'} className="block">
@@ -150,6 +178,8 @@ export default function LessonPage() {
             </Card>
           </Link>
         </section>
+      
+        )
       )}
 
       <AskTeacherButton context={{ kind: 'lesson', id: l.id }} contextLabel={c.title} category="lesson" label={t('lesson.ask')} />

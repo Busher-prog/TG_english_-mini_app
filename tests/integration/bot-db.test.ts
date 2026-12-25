@@ -271,7 +271,7 @@ describe.skipIf(!DB_URL)('Telegram bot and student sign-in on PostgreSQL', () =>
     expect(await code(run((sql) => threads.teacherReply(sql, B.id, thread.id, { text: 'x', fileIds: [] }, NOW)))).toBe('404 NOT_FOUND');
     expect(await code(run((sql) => threads.teacherThreads(sql, A.id, { studentId: 'nope' })))).toBe('404 NOT_FOUND');
     expect(await code(run((sql) => threads.teacherReply(sql, A.id, thread.id, { text: '  ', fileIds: [] }, NOW)))).toBe('422 EMPTY');
-    expect(await code(run((sql) => threads.teacherReply(sql, A.id, thread.id, { text: 'x', fileIds: ['11111111-1111-4111-8111-111111111111'] }, NOW)))).toBe('422 FILES_NOT_AVAILABLE');
+    expect(await code(run((sql) => threads.teacherReply(sql, A.id, thread.id, { text: 'x', fileIds: ['11111111-1111-4111-8111-111111111111'] }, NOW)))).toBe('404 NOT_FOUND');
     expect(await code(run((sql) => threads.createThread(sql, { id, teacherId: A.id }, { category: 'word', payload: { text: 'x', fileIds: [] } }, NOW)))).toBe('422 VALIDATION');
     expect(
       await code(run((sql) => threads.createThread(sql, { id, teacherId: A.id }, { category: 'vocabulary', context: { kind: 'word', id: thread.id }, payload: { text: 'x', fileIds: [] } }, NOW))),

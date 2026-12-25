@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Invite, Student } from '@/client/types';
 import { CardsTab } from '@/components/cabinet/cards-tab';
+import { StudentAssignmentsTab, StudentLessonsTab } from '@/components/cabinet/student-tabs';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { ProfileForm } from '@/components/cabinet/profile-form';
 import { BASE } from '@/components/cabinet/shell';
@@ -22,8 +23,8 @@ type Tab = 'overview' | 'words' | 'lessons' | 'assignments' | 'payments' | 'mess
 const TABS: { id: Tab; stage?: string; soon?: CabinetKey }[] = [
   { id: 'overview' },
   { id: 'words' },
-  { id: 'lessons', stage: 'T4', soon: 'soon.lessons' },
-  { id: 'assignments', stage: 'T4', soon: 'soon.assignments' },
+  { id: 'lessons' },
+  { id: 'assignments' },
   { id: 'payments', stage: 'T6', soon: 'soon.payments' },
   { id: 'messages' },
   { id: 'notes' },
@@ -82,6 +83,8 @@ export default function StudentPage() {
 
       {tab === 'overview' && <OverviewTab key={s.id} student={s} />}
       {tab === 'words' && <CardsTab studentId={s.id} />}
+      {tab === 'lessons' && <StudentLessonsTab studentId={s.id} />}
+      {tab === 'assignments' && <StudentAssignmentsTab studentId={s.id} name={name} />}
       {tab === 'notes' && <NotesTab id={s.id} />}
       {tab === 'messages' && <MessagesTab id={s.id} />}
       {current.soon && (

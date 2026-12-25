@@ -1,13 +1,16 @@
 'use client';
 
-import { FileText, ImageIcon, Loader2, Music, Paperclip, X } from 'lucide-react';
+import { FileText, ImageIcon, Loader2, Mic, Music, Paperclip, Square, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { resolveFile, uploadFile, type ResolvedFile } from '@/client';
-import { useApp, useStudentMode } from './app-provider';
+import { useApp } from './app-provider';
 import { useToast } from './toast';
 
-const ACCEPT = 'image/jpeg,image/png,application/pdf,audio/ogg,audio/mpeg';
+const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf,audio/ogg,audio/mpeg,audio/webm,audio/mp4,audio/x-m4a';
+/** The server checks the real limit (10 MB in Supabase Storage, 4 MB in the database store). */
 const MAX = 10 * 1024 * 1024;
+const MAX_FILES = 10;
+const MAX_RECORDING_MS = 5 * 60_000;
 
 export interface PickedFile {
   id: string;
@@ -15,13 +18,8 @@ export interface PickedFile {
   mime: string;
 }
 
-/** Uploads files through POST /files and returns their ids. */
-/** Files go to private storage from stage T4; on the real server the picker is hidden until then. */
-export function FilePicker(props: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean }) {
-  return useStudentMode() === 'http' ? null : <DemoFilePicker {...props} />;
-}
-
-function DemoFilePicker({ files, onChange, disabled }: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean }) {
+/** Uploads files through POST /files (private storage) and returns their ids. */
+export function FilePicker({ files, onChange, disabled, record }: { files: PickedFile[]; onChange: (files: PickedFile[]) => void; disabled?: boolean; record?: boolean }) {
   const { t } = useApp();
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -32,8 +30,9 @@ function DemoFilePicker({ files, onChange, disabled }: { files: PickedFile[]; on
     setBusy(true);
     const added: PickedFile[] = [];
     for (const file of Array.from(list)) {
+      if (files.length + added.length >= MAX_FILES) break;
       if (file.size > MAX) {
-        toast('Max 10 MB', 'error');
+        toast(t('files.tooBig'), 'error');
         continue;
       }
       try {
@@ -64,16 +63,88 @@ function DemoFilePicker({ files, onChange, disabled }: { files: PickedFile[]; on
         </ul>
       )}
       <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => void onPick(e.target.files)} data-testid="file-input" />
-      <button
-        type="button"
-        disabled={disabled || busy}
-        onClick={() => input.current?.click()}
-        className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50"
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
-        {busy ? t('common.uploading') : t('common.attach')}
-      </button>
+      <div className="flex flex-wrap gap-1">
+        <button
+          type="button"
+          disabled={disabled || busy || files.length >= MAX_FILES}
+          onClick={() => input.current?.click()}
+          className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Paperclip className="size-4" />}
+          {busy ? t('common.uploading') : t('common.attach')}
+        </button>
+        {record && <Recorder disabled={disabled || busy || files.length >= MAX_FILES} onRecorded={(f) => onChange([...files, f])} />}
+      </div>
     </div>
+  );
+}
+
+/** Voice recording in the app where the browser allows it (MediaRecorder); otherwise attach a file. */
+function Recorder({ disabled, onRecorded }: { disabled?: boolean; onRecorded: (f: PickedFile) => void }) {
+  const { t } = useApp();
+  const toast = useToast();
+  const [state, setState] = useState<'idle' | 'recording' | 'uploading'>('idle');
+  const [seconds, setSeconds] = useState(0);
+  const rec = useRef<MediaRecorder | null>(null);
+  const supported = typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
+  useEffect(() => {
+    if (state !== 'recording') return;
+    const started = Date.now();
+    const tick = setInterval(() => {
+      const ms = Date.now() - started;
+      setSeconds(Math.floor(ms / 1000));
+      if (ms >= MAX_RECORDING_MS) rec.current?.stop();
+    }, 500);
+    return () => clearInterval(tick);
+  }, [state]);
+  useEffect(() => () => rec.current?.stream.getTracks().forEach((x) => x.stop()), []);
+  if (!supported) return null;
+
+  async function start() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((x) => MediaRecorder.isTypeSupported(x));
+      const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      r.onstop = async () => {
+        stream.getTracks().forEach((x) => x.stop());
+        const mime = (r.mimeType || 'audio/webm').split(';')[0]!;
+        const ext = mime === 'audio/mp4' ? 'm4a' : mime === 'audio/ogg' ? 'ogg' : 'webm';
+        const file = new File(chunks, `recording-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`, { type: mime });
+        setState('uploading');
+        try {
+          if (file.size > MAX) throw new Error(t('files.tooBig'));
+          onRecorded({ id: await uploadFile(file), name: file.name, mime });
+        } catch (e) {
+          toast(e instanceof Error ? e.message : t('common.error'), 'error');
+        }
+        setState('idle');
+      };
+      rec.current = r;
+      r.start();
+      setSeconds(0);
+      setState('recording');
+    } catch {
+      toast(t('files.micDenied'), 'error');
+    }
+  }
+
+  return state === 'recording' ? (
+    <button type="button" onClick={() => rec.current?.stop()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-danger-soft px-3 text-sm font-semibold text-danger" data-testid="record-stop">
+      <Square className="size-4 fill-current" /> {t('files.stop', { s: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` })}
+    </button>
+  ) : (
+    <button
+      type="button"
+      disabled={disabled || state === 'uploading'}
+      onClick={() => void start()}
+      className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-primary hover:bg-primary-soft disabled:opacity-50"
+      data-testid="record-start"
+    >
+      {state === 'uploading' ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />}
+      {t('files.record')}
+    </button>
   );
 }
 
@@ -110,7 +181,7 @@ function Attachment({ id }: { id: string }) {
       if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
     };
   }, [id]);
-  if (failed) return <span className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">File unavailable</span>;
+  if (failed) return <span className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">—</span>;
   if (!file) return <span className="h-16 w-20 animate-pulse rounded-xl bg-muted" />;
   if (file.mime.startsWith('image/')) {
     return (

@@ -9,6 +9,7 @@ import { fail } from '../errors';
 import type { StudentPrincipal } from './student-app';
 import { UUID } from './students';
 import { toWord, wordRows, type WordRow } from './words';
+import { autoCheck } from './works';
 
 /**
  * Practice sessions on the server (TECH_SPEC «Практика»): the same rules as the demo in
@@ -391,5 +392,7 @@ export async function answer(sql: Sql, p: StudentPrincipal, id: unknown, body: A
       WHERE id = $1`,
     [r.id, JSON.stringify(r.queue), r.completed, r.remembered, r.correct, r.errors, r.active_seconds, JSON.stringify(r.pending), r.finished_at],
   );
+  // Set assignments with this word: started, and accepted once their condition is met.
+  await autoCheck(sql, p.id, [item.wordId], now);
   return { ...result, practice: await toPractice(sql, p.id, r) };
 }

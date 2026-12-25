@@ -215,6 +215,9 @@ interface SendingRow {
   group_ids: string[];
   created_at: Date;
   revoked_at: Date | null;
+  pass_percent: number;
+  opens_at: Date | null;
+  opened: boolean;
 }
 
 interface ProgressRow {
@@ -231,7 +234,7 @@ interface ProgressRow {
 }
 
 /** Progress of every student in the given sendings: distinct cards answered since sending, mastered cards, best full test. */
-async function progress(sql: Sql, assignmentIds: string[], studentId?: string): Promise<ProgressRow[]> {
+export async function progress(sql: Sql, assignmentIds: string[], studentId?: string): Promise<ProgressRow[]> {
   if (!assignmentIds.length) return [];
   const { rows } = await sql.query<ProgressRow>(
     `SELECT r.assignment_id, r.student_id, s.profile, r.new_count, r.known_count,
@@ -254,7 +257,7 @@ async function progress(sql: Sql, assignmentIds: string[], studentId?: string): 
   return rows;
 }
 
-const nameOf = (p: { firstName: string; lastName?: string }) => [p.firstName, p.lastName].filter(Boolean).join(' ');
+export const nameOf = (p: { firstName: string; lastName?: string }) => [p.firstName, p.lastName].filter(Boolean).join(' ');
 
 function toAssigned(p: ProgressRow): AssignedStudent {
   return {
@@ -276,6 +279,7 @@ function toAssignment(a: SendingRow, students: ProgressRow[]): DeckAssignment {
     revision: a.revision,
     mode: a.mode,
     ...(a.due_at ? { dueAt: a.due_at.toISOString() } : {}),
+    ...(a.opened ? {} : { opensAt: a.opens_at!.toISOString() }),
     groupIds: a.group_ids,
     items: a.items.length,
     students: students.filter((s) => s.assignment_id === a.id).map(toAssigned),
@@ -284,7 +288,8 @@ function toAssignment(a: SendingRow, students: ProgressRow[]): DeckAssignment {
   };
 }
 
-const SENDING = `SELECT a.id, a.deck_id, d.title, a.revision, a.items, a.mode, a.due_at, a.group_ids, a.created_at, a.revoked_at
+const SENDING = `SELECT a.id, a.deck_id, d.title, a.revision, a.items, a.mode, a.due_at, a.group_ids, a.created_at, a.revoked_at,
+                          a.pass_percent, a.opens_at, a.opened
                    FROM learning.deck_assignments a JOIN learning.decks d ON d.id = a.deck_id`;
 
 export async function getDeck(sql: Sql, teacherId: string, id: unknown): Promise<Deck> {
@@ -320,7 +325,7 @@ interface RecipientRow {
 }
 
 /** Students picked directly plus the current members of the picked groups. Archived profiles are left out. */
-async function recipients(sql: Sql, teacherId: string, body: Partial<Recipients> | undefined, now: Date): Promise<{ students: RecipientRow[]; groupIds: string[] }> {
+export async function recipients(sql: Sql, teacherId: string, body: Partial<Recipients> | undefined, now: Date): Promise<{ students: RecipientRow[]; groupIds: string[] }> {
   const studentIds = Array.isArray(body?.studentIds) ? body.studentIds : [];
   const groupIds = Array.isArray(body?.groupIds) ? body.groupIds : [];
   if (studentIds.length + groupIds.length > 500) throw fail(422, 'VALIDATION', 'Too many recipients');
@@ -375,7 +380,7 @@ export async function previewAssign(sql: Sql, teacherId: string, id: unknown, bo
 }
 
 /** Finds or creates the student's copy of a card. An existing copy keeps its text and progress. */
-async function ensureWord(sql: Sql, studentId: string, term: Term, now: Date): Promise<{ id: string; created: boolean }> {
+export async function ensureWord(sql: Sql, studentId: string, term: Term, now: Date): Promise<{ id: string; created: boolean }> {
   const k = keyOf(term);
   const ins = await sql.query<{ id: string }>(
     `INSERT INTO learning.words(student_id, normalized, sense, content, source, created_at) VALUES ($1, $2, $3, $4, 'teacher', $5)
@@ -387,7 +392,31 @@ async function ensureWord(sql: Sql, studentId: string, term: Term, now: Date): P
   return { id: rows[0]!.id, created: false };
 }
 
-export async function assignDeck(sql: Sql, teacherId: string, id: unknown, body: Partial<AssignInput> | undefined, now: Date): Promise<DeckAssignment> {
+/** When a sending opens later (an assignment with an opening date), cards are copied at that moment. */
+export interface SendOptions {
+  opensAt?: Date | null;
+  passPercent?: number;
+}
+
+export async function assignDeck(
+  sql: Sql,
+  teacherId: string,
+  id: unknown,
+  body: Partial<AssignInput> | undefined,
+  now: Date,
+  opts: SendOptions = {},
+): Promise<DeckAssignment> {
+  return sendingById(sql, teacherId, (await sendDeck(sql, teacherId, id, body, now, opts)).assignmentId);
+}
+
+export async function sendDeck(
+  sql: Sql,
+  teacherId: string,
+  id: unknown,
+  body: Partial<AssignInput> | undefined,
+  now: Date,
+  opts: SendOptions = {},
+): Promise<{ assignmentId: string; studentIds: string[]; title: string }> {
   if (!body || typeof body !== 'object') throw fail(400, 'BAD_JSON', 'Body is required');
   if (!MODES.includes(body.mode as never)) throw fail(422, 'VALIDATION', 'mode must be dictionary, practice or test');
   let dueAt: Date | null = null;
@@ -405,35 +434,60 @@ export async function assignDeck(sql: Sql, teacherId: string, id: unknown, body:
   if (mismatch.length) {
     throw fail(422, 'LANGUAGE_MISMATCH', `The translations do not match the native language of: ${mismatch.map((s) => nameOf(s.profile)).join(', ')}. Make a separate version of the set.`);
   }
+  const later = opts.opensAt && opts.opensAt.getTime() > now.getTime() ? opts.opensAt : null;
   const snapshot = items.map((x) => ({ itemId: x.id, term: x.term }));
   const { rows } = await sql.query<{ id: string }>(
-    `INSERT INTO learning.deck_assignments(teacher_id, deck_id, revision, items, mode, due_at, group_ids, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [teacherId, deck.id, deck.revision, JSON.stringify(snapshot), body.mode, dueAt, groupIds, now],
+    `INSERT INTO learning.deck_assignments(teacher_id, deck_id, revision, items, mode, due_at, group_ids, created_at, pass_percent, opens_at, opened)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [teacherId, deck.id, deck.revision, JSON.stringify(snapshot), body.mode, dueAt, groupIds, now, opts.passPercent ?? PASS_PERCENT, later, later === null],
   );
   const assignmentId = rows[0]!.id;
+  // New and known are counted now, as in the preview; the copies are made when the sending opens.
+  const known = await knownCounts(sql, students.map((s) => s.id), items);
   for (const s of students) {
+    const k = known.get(s.id) ?? 0;
+    await sql.query('INSERT INTO learning.deck_recipients(assignment_id, student_id, new_count, known_count) VALUES ($1, $2, $3, $4)', [assignmentId, s.id, items.length - k, k]);
+    // One message per student and sending; the worker skips students who are not connected or paused.
+    await enqueue(sql, { studentId: s.id }, `deck/${assignmentId}/${s.id}`, { kind: 'deck', assignmentId }, later ?? now);
+  }
+  if (!later) await copyCards(sql, assignmentId, students.map((s) => s.id), snapshot, now);
+  await sql.query('UPDATE learning.decks SET updated_at = $2 WHERE id = $1', [deck.id, now]);
+  return { assignmentId, studentIds: students.map((s) => s.id), title: deck.title };
+}
+
+/** Copies the cards of a sending into the students' dictionaries. Existing words keep their text and progress. */
+async function copyCards(sql: Sql, assignmentId: string, studentIds: string[], items: { itemId: string; term: Term }[], now: Date): Promise<void> {
+  for (const studentId of studentIds) {
     const links: { wordId: string; itemId: string }[] = [];
-    let created = 0;
-    for (const it of items) {
-      const w = await ensureWord(sql, s.id, it.term, now);
-      if (w.created) created++;
-      links.push({ wordId: w.id, itemId: it.id });
-    }
-    await sql.query('INSERT INTO learning.deck_recipients(assignment_id, student_id, new_count, known_count) VALUES ($1, $2, $3, $4)', [assignmentId, s.id, created, items.length - created]);
+    for (const it of items) links.push({ wordId: (await ensureWord(sql, studentId, it.term, now)).id, itemId: it.itemId });
     await sql.query(
       `INSERT INTO learning.deck_words(assignment_id, student_id, word_id, item_id)
        SELECT $1, $2, x.word_id, x.item_id FROM unnest($3::uuid[], $4::uuid[]) AS x(word_id, item_id) ON CONFLICT DO NOTHING`,
-      [assignmentId, s.id, links.map((l) => l.wordId), links.map((l) => l.itemId)],
+      [assignmentId, studentId, links.map((l) => l.wordId), links.map((l) => l.itemId)],
     );
-    // One message per student and sending; the worker skips students who are not connected or paused.
-    await enqueue(sql, { studentId: s.id }, `deck/${assignmentId}/${s.id}`, { kind: 'deck', assignmentId }, now);
   }
-  await sql.query('UPDATE learning.decks SET updated_at = $2 WHERE id = $1', [deck.id, now]);
-  return sendingById(sql, teacherId, assignmentId);
 }
 
-async function sendingById(sql: Sql, teacherId: string, id: string): Promise<DeckAssignment> {
+/** Opens sendings whose opening time has come (run by the scheduler). */
+export async function openDueSendings(sql: Sql, now: Date): Promise<number> {
+  const { rows } = await sql.query<{ id: string; items: { itemId: string; term: Term }[] }>(
+    `SELECT id, items FROM learning.deck_assignments
+      WHERE NOT opened AND opens_at <= $1 AND revoked_at IS NULL ORDER BY opens_at LIMIT 50 FOR UPDATE SKIP LOCKED`,
+    [now],
+  );
+  for (const a of rows) {
+    const { rows: rs } = await sql.query<{ student_id: string }>(
+      `SELECT r.student_id FROM learning.deck_recipients r JOIN learning.students s ON s.id = r.student_id
+        WHERE r.assignment_id = $1 AND s.archived_at IS NULL`,
+      [a.id],
+    );
+    await copyCards(sql, a.id, rs.map((r) => r.student_id), a.items, now);
+    await sql.query('UPDATE learning.deck_assignments SET opened = true WHERE id = $1', [a.id]);
+  }
+  return rows.length;
+}
+
+export async function sendingById(sql: Sql, teacherId: string, id: string): Promise<DeckAssignment> {
   const { rows } = await sql.query<SendingRow>(`${SENDING} WHERE a.id = $1 AND a.teacher_id = $2`, [id, teacherId]);
   if (!rows[0]) throw fail(404, 'NOT_FOUND', 'Sending not found');
   return toAssignment(rows[0], await progress(sql, [id]));
@@ -505,6 +559,12 @@ export async function revokeSending(sql: Sql, teacherId: string, id: unknown, no
 
 // --- The student's view -------------------------------------------------------------------
 
+/** Practice: every card answered since sending; test: a full attempt at the threshold. */
+export function deckPassed(mode: string, passPercent: number, p: { total: number; practiced: number; best: number | null } | undefined): boolean {
+  if (!p) return false;
+  return mode === 'test' ? (p.best ?? 0) >= passPercent : p.total > 0 && p.practiced >= p.total;
+}
+
 function toStudentDeck(a: SendingRow, p: ProgressRow | undefined): StudentDeck {
   const total = p?.total ?? 0;
   const practiced = p?.practiced ?? 0;
@@ -518,7 +578,8 @@ function toStudentDeck(a: SendingRow, p: ProgressRow | undefined): StudentDeck {
     practiced,
     learned: p?.learned ?? 0,
     ...(best !== null ? { bestScore: best } : {}),
-    passed: a.mode === 'test' ? (best ?? 0) >= PASS_PERCENT : total > 0 && practiced >= total,
+    passed: deckPassed(a.mode, a.pass_percent, p),
+    ...(a.mode === 'test' ? { passPercent: a.pass_percent } : {}),
     wordIds: p?.word_ids ?? [],
     createdAt: a.created_at.toISOString(),
   };
@@ -528,7 +589,7 @@ function toStudentDeck(a: SendingRow, p: ProgressRow | undefined): StudentDeck {
 export async function studentDecks(sql: Sql, studentId: string): Promise<StudentDeck[]> {
   const { rows } = await sql.query<SendingRow>(
     `${SENDING} JOIN learning.deck_recipients r ON r.assignment_id = a.id
-      WHERE r.student_id = $1 AND a.revoked_at IS NULL ORDER BY a.created_at DESC, a.id DESC`,
+      WHERE r.student_id = $1 AND a.revoked_at IS NULL AND a.opened ORDER BY a.created_at DESC, a.id DESC`,
     [studentId],
   );
   const prog = await progress(sql, rows.map((a) => a.id), studentId);

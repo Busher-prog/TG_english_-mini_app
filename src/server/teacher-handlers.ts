@@ -2,11 +2,14 @@ import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as cards from './services/cards';
 import * as decks from './services/decks';
+import * as files from './services/files';
+import * as lessons from './services/lessons';
 import * as groups from './services/groups';
 import * as app from './services/student-app';
 import * as students from './services/students';
 import * as threads from './services/threads';
 import * as words from './services/words';
+import * as works from './services/works';
 import type { Bot } from './telegram/api';
 import * as telegram from './telegram/setup';
 
@@ -21,6 +24,8 @@ export interface TeacherContext {
   /** Address the request came to; links and the webhook are built from it unless APP_URL is set. */
   origin: string;
   bot: Bot | null;
+  /** X-Version header (lesson drafts). */
+  version?: number;
 }
 
 type Handler = (c: TeacherContext) => Promise<unknown>;
@@ -58,7 +63,7 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   put_teacher_decks_id: (c) => decks.updateDeck(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   delete_teacher_decks_id: (c) => decks.deleteDeck(c.sql, c.teacherId, c.path.id, c.now),
   post_teacher_decks_id_preview: (c) => decks.previewAssign(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
-  post_teacher_decks_id_assign: (c) => decks.assignDeck(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_decks_id_assign: (c) => works.assignDeckFromLibrary(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   post_teacher_decks_id_sync: (c) => decks.syncDeck(c.sql, c.teacherId, c.path.id),
   delete_teacher_deck_assignments_id: (c) => decks.revokeSending(c.sql, c.teacherId, c.path.id, c.now),
   get_teacher_groups: (c) => groups.listGroups(c.sql, c.teacherId),
@@ -67,6 +72,29 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   delete_teacher_groups_id: (c) => groups.deleteGroup(c.sql, c.teacherId, c.path.id),
   get_teacher_threads: (c) => threads.teacherThreads(c.sql, c.teacherId, { offset: num(c.query.offset), limit: num(c.query.limit), ...(c.query.studentId ? { studentId: c.query.studentId } : {}) }),
   post_teacher_threads_id_messages: (c) => threads.teacherReply(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_lessons: (c) =>
+    lessons.listLessons(c.sql, c.teacherId, { offset: num(c.query.offset), limit: num(c.query.limit), studentId: c.query.studentId, q: c.query.q, from: c.query.from, to: c.query.to }),
+  post_teacher_lessons: (c) => lessons.createLesson(c.sql, c.teacherId, c.body as never, c.now),
+  get_teacher_lessons_id: (c) => lessons.getLesson(c.sql, c.teacherId, c.path.id),
+  put_teacher_lessons_id: (c) => lessons.updateLesson(c.sql, c.teacherId, c.path.id, c.version, c.body as never, c.now),
+  post_teacher_lessons_id_publish: (c) => lessons.publishLesson(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_works: (c) => works.listWorks(c.sql, c.teacherId, { q: c.query.q, view: c.query.view }, c.now),
+  post_teacher_works: (c) => works.createWork(c.sql, c.teacherId, c.body as never, c.now),
+  get_teacher_works_id: (c) => works.getWork(c.sql, c.teacherId, c.path.id, c.now),
+  put_teacher_works_id: (c) => works.updateWork(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  delete_teacher_works_id: (c) => works.revokeWork(c.sql, c.teacherId, c.path.id, c.now),
+  get_teacher_assignments: (c) =>
+    works.teacherAssignments(
+      c.sql,
+      c.teacherId,
+      { offset: num(c.query.offset), limit: num(c.query.limit), studentId: c.query.studentId, workId: c.query.workId, lessonId: c.query.lessonId, state: c.query.state },
+      c.now,
+    ),
+  post_teacher_assignments: (c) => works.assignTask(c.sql, c.teacherId, c.body as never, c.now),
+  put_teacher_submissions_id_review: (c) => works.review(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_files: (c) => files.createUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.body as never, c.now),
+  post_files_id_complete: (c) => files.completeUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id),
+  get_files_id: (c) => files.fileUrl(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id, c.now),
   get_teacher_telegram: (c) => telegram.telegramStatus(c.sql, c.teacherId, c.bot, c.origin),
   delete_teacher_telegram: (c) => telegram.unlinkTeacher(c.sql, c.teacherId),
   post_teacher_telegram_link: (c) => telegram.createTeacherLink(c.sql, c.teacherId, c.now),
@@ -74,4 +102,4 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
 };
 
 /** Writes whose response must not be replayed from the idempotency cache. */
-export const UNCACHED: ReadonlySet<OperationId> = new Set(['post_teacher_students_id_invite', 'post_teacher_telegram_link', 'post_teacher_telegram_webhook']);
+export const UNCACHED: ReadonlySet<OperationId> = new Set(['post_teacher_students_id_invite', 'post_teacher_telegram_link', 'post_teacher_telegram_webhook', 'post_files']);

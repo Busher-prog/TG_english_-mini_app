@@ -68,7 +68,8 @@ export default function LessonsPage() {
       ) : (
         <ul className="space-y-3">
           {lessons.data.map((l, i) => {
-            const hw = l.assignmentId ? assignments.data?.find((a) => a.id === l.assignmentId) : undefined;
+            const firstId = l.assignmentIds?.[0] ?? l.assignmentId;
+            const hw = firstId ? assignments.data?.find((a) => a.id === firstId) : undefined;
             return (
               <motion.li key={l.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 6) * 0.04 }}>
                 <Link href={`/learn/lessons/${l.id}`} className="block" data-testid="lesson-card">

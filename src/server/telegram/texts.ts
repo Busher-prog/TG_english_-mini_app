@@ -42,6 +42,13 @@ const ru = {
   reminder: (n: number) => `Пора повторить слова: ${n} ${plural(n, 'карточка', 'карточки', 'карточек')} ждут тебя.`,
   deckAssigned: (n: number) => `Учитель прислал новые слова: ${n} ${plural(n, 'карточка', 'карточки', 'карточек')}.`,
   testAssigned: (n: number) => `Учитель прислал мини-тест: ${n} ${plural(n, 'слово', 'слова', 'слов')}.`,
+  lessonPublished: 'Учитель добавил материалы урока.',
+  workAssigned: 'У тебя новое задание.',
+  workDue: 'Завтра срок сдачи задания.',
+  workChecked: 'Учитель проверил твою работу.',
+  workReturned: 'Учитель вернул работу на доработку. Посмотри комментарий в приложении.',
+  submitted: (name: string, title: string) => `${name} сдал(а) работу «${title}».`,
+  reviewButton: 'Проверить',
   categories: { vocabulary: 'слова', grammar: 'грамматика', homework: 'домашнее задание', lesson: 'урок', other: 'другое' } as Record<string, string>,
 };
 
@@ -78,6 +85,13 @@ const uk: Texts = {
   reminder: (n) => `Час повторити слова: ${n} ${plural(n, 'картка', 'картки', 'карток')} чекають на тебе.`,
   deckAssigned: (n) => `Вчитель надіслав нові слова: ${n} ${plural(n, 'картка', 'картки', 'карток')}.`,
   testAssigned: (n) => `Вчитель надіслав міні-тест: ${n} ${plural(n, 'слово', 'слова', 'слів')}.`,
+  lessonPublished: 'Вчитель додав матеріали уроку.',
+  workAssigned: 'У тебе нове завдання.',
+  workDue: 'Завтра термін здачі завдання.',
+  workChecked: 'Вчитель перевірив твою роботу.',
+  workReturned: 'Вчитель повернув роботу на доопрацювання. Подивись коментар у застосунку.',
+  submitted: (name, title) => `${name} здав(ла) роботу «${title}».`,
+  reviewButton: 'Перевірити',
   categories: { vocabulary: 'слова', grammar: 'граматика', homework: 'домашнє завдання', lesson: 'урок', other: 'інше' },
 };
 
@@ -112,6 +126,13 @@ const en: Texts = {
   reminder: (n) => `Time to review: ${n} ${n === 1 ? 'card is' : 'cards are'} waiting for you.`,
   deckAssigned: (n) => `Your teacher sent new words: ${n} ${n === 1 ? 'card' : 'cards'}.`,
   testAssigned: (n) => `Your teacher sent a mini test: ${n} ${n === 1 ? 'word' : 'words'}.`,
+  lessonPublished: 'Your teacher added lesson materials.',
+  workAssigned: 'You have a new assignment.',
+  workDue: 'An assignment is due tomorrow.',
+  workChecked: 'Your teacher reviewed your work.',
+  workReturned: 'Your teacher returned your work for changes. See the comment in the app.',
+  submitted: (name, title) => `${name} submitted “${title}”.`,
+  reviewButton: 'Review',
   categories: { vocabulary: 'vocabulary', grammar: 'grammar', homework: 'homework', lesson: 'lesson', other: 'other' },
 };
 
