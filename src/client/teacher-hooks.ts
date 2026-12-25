@@ -20,6 +20,8 @@ export const tkeys = {
   work: (id: string) => ['t', 'work', id] as const,
   threads: (studentId?: string) => ['t', 'threads', studentId ?? ''] as const,
   groups: ['t', 'groups'] as const,
+  events: (q: QueryParams<'get_teacher_events'>) => ['t', 'events', q] as const,
+  brief: (id: string) => ['t', 'brief', id] as const,
   telegram: ['t', 'telegram'] as const,
   decks: (q: string) => ['t', 'decks', q] as const,
   deck: (id: string) => ['t', 'deck', id] as const,
@@ -72,6 +74,14 @@ export function useTeacherLesson(id: string) {
 
 export function useTeacherAssignments(query: QueryParams<'get_teacher_assignments'> = {}, enabled = true) {
   return useQuery({ queryKey: tkeys.assignments(query), queryFn: () => call('get_teacher_assignments', { query: { limit: 100, ...query } }), enabled });
+}
+
+export function useEvents(query: QueryParams<'get_teacher_events'>, enabled = true) {
+  return useQuery({ queryKey: tkeys.events(query), queryFn: () => call('get_teacher_events', { query }), placeholderData: keepPreviousData, enabled, refetchInterval: 60_000 });
+}
+
+export function useBrief(studentId: string) {
+  return useQuery({ queryKey: tkeys.brief(studentId), queryFn: () => call('get_teacher_students_id_brief', { path: { id: studentId } }) });
 }
 
 export function useWorks(query: QueryParams<'get_teacher_works'> = {}) {

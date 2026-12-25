@@ -2,6 +2,7 @@ import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as cards from './services/cards';
 import * as decks from './services/decks';
+import * as events from './services/events';
 import * as files from './services/files';
 import * as lessons from './services/lessons';
 import * as groups from './services/groups';
@@ -95,6 +96,13 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_files: (c) => files.createUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.body as never, c.now),
   post_files_id_complete: (c) => files.completeUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id),
   get_files_id: (c) => files.fileUrl(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id, c.now),
+  get_teacher_events: (c) => events.listEvents(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, studentId: c.query.studentId, groupId: c.query.groupId }, c.now),
+  post_teacher_events: (c) => events.createEvent(c.sql, c.teacherId, c.body as never, c.now),
+  get_teacher_events_id: (c) => events.getEvent(c.sql, c.teacherId, c.path.id, c.now),
+  put_teacher_events_id: (c) => events.updateEvent(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  delete_teacher_events_id: (c) => events.removeEvent(c.sql, c.teacherId, c.path.id, c.query.scope, c.now),
+  put_teacher_events_id_attendance: (c) => events.setAttendance(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_students_id_brief: (c) => events.brief(c.sql, c.teacherId, c.path.id, c.now),
   get_teacher_telegram: (c) => telegram.telegramStatus(c.sql, c.teacherId, c.bot, c.origin),
   delete_teacher_telegram: (c) => telegram.unlinkTeacher(c.sql, c.teacherId),
   post_teacher_telegram_link: (c) => telegram.createTeacherLink(c.sql, c.teacherId, c.now),

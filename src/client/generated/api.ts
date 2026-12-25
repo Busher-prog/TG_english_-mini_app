@@ -991,6 +991,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_events"];
+        put?: never;
+        /** @description One lesson, or a weekly series. Returns the created lessons. */
+        post: operations["post_teacher_events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_events_id"];
+        /** @description Move or edit. A moved lesson keeps its id. */
+        put: operations["put_teacher_events_id"];
+        post?: never;
+        /** @description Removes planned lessons created by mistake (this one, or this and later ones of the series). Lessons that took place stay. */
+        delete: operations["delete_teacher_events_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/events/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Took place, cancelled, missed, or back to planned; attendance per participant. Each change is kept in the history. */
+        put: operations["put_teacher_events_id_attendance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_students_id_brief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1692,6 +1760,127 @@ export interface components {
             revokedAt?: string;
             students: components["schemas"]["WorkStudent"][];
             toReview: number;
+        };
+        /**
+         * @description scheduled — planned (shown as «Перенесено» when movedFrom is set); done — took place; cancelled — called off, free by default; missed — the student did not come.
+         * @enum {string}
+         */
+        EventStatus: "scheduled" | "done" | "cancelled" | "missed";
+        /** @enum {string} */
+        Attendance: "present" | "absent" | "excused";
+        EventAttendee: {
+            /** Format: uuid */
+            studentId: string;
+            name: string;
+            attendance?: components["schemas"]["Attendance"];
+        };
+        /** @description Weekly rule. Occurrences are created up to until, count or 26 weeks ahead (then topped up daily). */
+        Repeat: {
+            /** @description 1 = Monday … 7 = Sunday */
+            weekdays: number[];
+            intervalWeeks: number;
+            /** Format: date */
+            until?: string;
+            count?: number;
+            /** @description IANA zone the lesson time is kept in across daylight saving changes. */
+            timezone: string;
+        };
+        Event: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            durationMin: number;
+            status: components["schemas"]["EventStatus"];
+            /** Format: date-time */
+            movedFrom?: string;
+            /** Format: uuid */
+            seriesId?: string;
+            repeat?: components["schemas"]["Repeat"];
+            /** Format: uuid */
+            groupId?: string;
+            groupName?: string;
+            /** Format: uuid */
+            lessonId?: string;
+            lessonTitle?: string;
+            note: string;
+            attendees: components["schemas"]["EventAttendee"][];
+            /** @description Still scheduled after its end: ask the teacher whether it took place. */
+            needsConfirmation: boolean;
+        };
+        EventInput: {
+            title?: string;
+            /** Format: date-time */
+            startsAt: string;
+            durationMin: number;
+            studentIds: string[];
+            /**
+             * Format: uuid
+             * @description Current members join; later changes to the group do not move people between existing lessons.
+             */
+            groupId?: string;
+            /** Format: uuid */
+            lessonId?: string;
+            note?: string;
+            repeat?: components["schemas"]["Repeat"];
+        };
+        EventUpdate: {
+            title?: string;
+            /** Format: date-time */
+            startsAt: string;
+            durationMin: number;
+            note?: string;
+            /**
+             * Format: uuid
+             * @description null unlinks the lesson notes.
+             */
+            lessonId?: string | null;
+            /**
+             * @description following: time of day, duration, title and note change for this and later planned lessons of the series; the date changes only for this one.
+             * @enum {string}
+             */
+            scope?: "one" | "following";
+        };
+        AttendanceInput: {
+            status: components["schemas"]["EventStatus"];
+            attendees: {
+                /** Format: uuid */
+                studentId: string;
+                attendance: components["schemas"]["Attendance"];
+            }[];
+        };
+        Removed: {
+            removed: number;
+        };
+        BriefWord: {
+            /** Format: uuid */
+            wordId: string;
+            en: string;
+            translation: string;
+            /** @enum {string} */
+            reason: "difficult" | "mistakes" | "check";
+        };
+        /** @description Before the next lesson: what changed since the last lesson that took place. Teacher only. */
+        Brief: {
+            nextEvent?: components["schemas"]["Event"];
+            lastEvent?: components["schemas"]["Event"];
+            /** Format: date-time */
+            since?: string;
+            /** @description Not done yet: to do, returned or overdue. */
+            open: components["schemas"]["Assignment"][];
+            /** @description Works waiting for review. */
+            submitted: number;
+            /** @description Up to 5 words to go over: difficult, repeated test mistakes, «check at the lesson». */
+            words: components["schemas"]["BriefWord"][];
+            /** @description Questions since the last lesson. */
+            questions: components["schemas"]["Thread"][];
+            /** @description Days with practice since the last lesson. */
+            practiceDays: number;
+            /** @description The teacher’s private note. */
+            note?: string;
         };
     };
     responses: never;
@@ -4286,6 +4475,246 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_events: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                studentId?: string;
+                groupId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_events: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_events_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_events_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_events_id: {
+        parameters: {
+            query?: {
+                scope?: "one" | "following";
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removed"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_events_id_attendance: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Event"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_brief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brief"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

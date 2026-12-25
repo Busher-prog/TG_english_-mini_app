@@ -77,6 +77,13 @@ export const routes = {
   get_teacher_works_id: { method: 'GET', path: '/teacher/works/{id}', role: 'teacher' },
   put_teacher_works_id: { method: 'PUT', path: '/teacher/works/{id}', role: 'teacher' },
   delete_teacher_works_id: { method: 'DELETE', path: '/teacher/works/{id}', role: 'teacher' },
+  get_teacher_events: { method: 'GET', path: '/teacher/events', role: 'teacher' },
+  post_teacher_events: { method: 'POST', path: '/teacher/events', role: 'teacher' },
+  get_teacher_events_id: { method: 'GET', path: '/teacher/events/{id}', role: 'teacher' },
+  put_teacher_events_id: { method: 'PUT', path: '/teacher/events/{id}', role: 'teacher' },
+  delete_teacher_events_id: { method: 'DELETE', path: '/teacher/events/{id}', role: 'teacher' },
+  put_teacher_events_id_attendance: { method: 'PUT', path: '/teacher/events/{id}/attendance', role: 'teacher' },
+  get_teacher_students_id_brief: { method: 'GET', path: '/teacher/students/{id}/brief', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;

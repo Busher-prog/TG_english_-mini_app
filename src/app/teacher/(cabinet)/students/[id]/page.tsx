@@ -4,8 +4,9 @@ import { Archive, ArchiveRestore, Check, Copy, Link2, MessageSquare, Pause, Play
 import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
+import { useBrief, useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Invite, Student } from '@/client/types';
+import { BriefTab } from '@/components/cabinet/brief';
 import { CardsTab } from '@/components/cabinet/cards-tab';
 import { StudentAssignmentsTab, StudentLessonsTab } from '@/components/cabinet/student-tabs';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
@@ -19,9 +20,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
-type Tab = 'overview' | 'words' | 'lessons' | 'assignments' | 'payments' | 'messages' | 'notes';
+type Tab = 'overview' | 'brief' | 'words' | 'lessons' | 'assignments' | 'payments' | 'messages' | 'notes';
 const TABS: { id: Tab; stage?: string; soon?: CabinetKey }[] = [
   { id: 'overview' },
+  { id: 'brief' },
   { id: 'words' },
   { id: 'lessons' },
   { id: 'assignments' },
@@ -38,6 +40,8 @@ export default function StudentPage() {
   const params = useSearchParams();
   const student = useStudent(id);
   const groups = useGroups();
+  const fmt = useFormat();
+  const next = useBrief(id).data?.nextEvent;
   const tabParam = params.get('tab') as Tab | null;
   const tab: Tab = TABS.some((x) => x.id === tabParam) ? tabParam! : 'overview';
 
@@ -60,7 +64,16 @@ export default function StudentPage() {
             <StatusBadge status={s.status} />
           </span>
         }
-        subtitle={[s.profile.level, ...groupNames].join(' · ')}
+        subtitle={
+          <>
+            {[s.profile.level, ...groupNames].join(' · ')}
+            {next && (
+              <Link href={`${BASE}/calendar?view=day&date=${next.startsAt.slice(0, 10)}`} className="ml-2 text-primary hover:underline" data-testid="next-lesson">
+                · {t('profile.nextLesson', { date: fmt.dateTime(next.startsAt) })}
+              </Link>
+            )}
+          </>
+        }
       />
 
       <div role="tablist" aria-label={t('profile.details')} className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-border">
@@ -82,6 +95,7 @@ export default function StudentPage() {
       </div>
 
       {tab === 'overview' && <OverviewTab key={s.id} student={s} />}
+      {tab === 'brief' && <BriefTab studentId={s.id} />}
       {tab === 'words' && <CardsTab studentId={s.id} />}
       {tab === 'lessons' && <StudentLessonsTab studentId={s.id} />}
       {tab === 'assignments' && <StudentAssignmentsTab studentId={s.id} name={name} />}

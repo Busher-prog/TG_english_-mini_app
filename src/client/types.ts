@@ -63,6 +63,17 @@ export type MiniTest = Schemas['MiniTest'];
 export type StudentDeck = Schemas['StudentDeck'];
 export type WorkKind = Schemas['WorkKind'];
 export type Assign = Schemas['Assign'];
+export type EventStatus = Schemas['EventStatus'];
+export type Attendance = Schemas['Attendance'];
+export type EventAttendee = Schemas['EventAttendee'];
+export type Repeat = Schemas['Repeat'];
+/** Not `Event`: that name belongs to the DOM. */
+export type CalendarEvent = Schemas['Event'];
+export type EventInput = Schemas['EventInput'];
+export type EventUpdate = Schemas['EventUpdate'];
+export type AttendanceInput = Schemas['AttendanceInput'];
+export type Brief = Schemas['Brief'];
+export type BriefWord = Schemas['BriefWord'];
 export type AssignmentStatus = Schemas['AssignmentStatus'];
 export type WorkInput = Schemas['WorkInput'];
 export type WorkUpdate = Schemas['WorkUpdate'];
