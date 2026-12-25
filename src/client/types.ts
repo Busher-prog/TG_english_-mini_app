@@ -61,6 +61,14 @@ export type CardReport = Schemas['CardReport'];
 export type AnswerLog = Schemas['AnswerLog'];
 export type MiniTest = Schemas['MiniTest'];
 export type StudentDeck = Schemas['StudentDeck'];
+export type WorkKind = Schemas['WorkKind'];
+export type Assign = Schemas['Assign'];
+export type AssignmentStatus = Schemas['AssignmentStatus'];
+export type WorkInput = Schemas['WorkInput'];
+export type WorkUpdate = Schemas['WorkUpdate'];
+export type WorkStudent = Schemas['WorkStudent'];
+export type Work = Schemas['Work'];
+export type FileInput = Schemas['FileInput'];
 
 type JsonOf<T> = T extends { content: { 'application/json': infer B } } ? B : never;
 type Op<K extends OperationId> = operations[K];

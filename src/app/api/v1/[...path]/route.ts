@@ -47,10 +47,18 @@ const NOTIFYING: ReadonlySet<OperationId> = new Set([
   'post_teacher_threads_id_messages',
   'post_teacher_decks_id_assign',
   'post_teacher_students_id_minitest',
+  'post_teacher_lessons_id_publish',
+  'post_teacher_works',
+  'post_teacher_assignments',
+  'put_teacher_submissions_id_review',
+  'post_assignments_id_submissions',
 ]);
 
 /** POST only because of a large body: they write nothing, so no Idempotency-Key. */
 const READS: ReadonlySet<OperationId> = new Set(['post_teacher_decks_id_preview']);
+
+/** Writes that are safe to repeat on their own, so they need no Idempotency-Key. */
+const REPEATABLE: ReadonlySet<OperationId> = new Set(['post_assignments_id_open']);
 
 function error(status: number, code: string, message: string, requestId = newId()) {
   return NextResponse.json({ code, message, requestId }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -63,7 +71,9 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
   if (found === 'method') return error(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
   const { op } = found;
 
-  const role = routes[op].role as string;
+  // Files serve both: the Mini App signs requests with a bearer token, the cabinet with its session cookie.
+  const declared = routes[op].role as string;
+  const role = declared === 'both' ? (request.headers.get('Authorization') ? 'student' : 'teacher') : declared;
   const handler = role === 'teacher' ? teacherHandlers[op] : op === 'post_auth_telegram' ? undefined : studentHandlers[op];
   if (!handler && op !== 'post_auth_telegram') return error(501, 'NOT_AVAILABLE', 'This section arrives in a later stage');
   if (!hasDatabase()) return error(503, 'NO_DATABASE', 'The database is not configured on this server');
@@ -79,7 +89,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
     }
   }
   const key = request.headers.get('Idempotency-Key');
-  const reads = method === 'GET' || READS.has(op);
+  const reads = method === 'GET' || READS.has(op) || REPEATABLE.has(op);
   if (!reads && !key && op !== 'post_auth_telegram') return error(422, 'VALIDATION', 'Idempotency-Key header is required');
 
   const query = Object.fromEntries(request.nextUrl.searchParams);
@@ -93,7 +103,9 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
       const teacher = await currentTeacher();
       result = await tx(async (sql) => {
         await ensureTeacher(sql, teacher);
-        const context = { sql, teacherId: teacher.id, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot() };
+        const versionHeader = request.headers.get('X-Version');
+        const version = versionHeader !== null && /^\d+$/.test(versionHeader) ? Number(versionHeader) : undefined;
+        const context = { sql, teacherId: teacher.id, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version };
         const run = teacherHandlers[op]!;
         if (reads) return run(context);
         return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => run(context), !UNCACHED.has(op));
@@ -104,7 +116,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
         const student = await authenticate(sql, authorization, now);
         const context = { sql, student, now, path: found.path, query, body };
         if (reads) return studentHandlers[op]!(context);
-        return idempotent(sql, `student:${student.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => studentHandlers[op]!(context));
+        return idempotent(sql, `student:${student.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => studentHandlers[op]!(context), !UNCACHED.has(op));
       });
     }
     // Notifications written by this request go out right after the response (TECH_SPEC: после commit).
