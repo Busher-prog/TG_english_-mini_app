@@ -1,8 +1,8 @@
 'use client';
 
-import { CircleSlash, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
+import { CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useGroups, useStudents, useTeacherThreads } from '@/client/teacher-hooks';
+import { useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, StatusBadge, byName } from '@/components/cabinet/ui';
@@ -12,7 +12,6 @@ import { cn } from '@/lib/utils';
 
 /** Later-stage queues: shown so the teacher sees what is coming, without fake numbers. */
 const LATER: { key: CabinetKey; stage: string; group: 'learning' | 'money' }[] = [
-  { key: 'overview.reviews', stage: 'T4', group: 'learning' },
   { key: 'overview.inactive', stage: 'T3', group: 'learning' },
   { key: 'overview.lessonsToday', stage: 'T5', group: 'learning' },
   { key: 'overview.claims', stage: 'T6', group: 'money' },
@@ -39,6 +38,7 @@ export default function OverviewPage() {
   const students = useStudents();
   const groups = useGroups();
   const threads = useTeacherThreads();
+  const toReview = useTeacherAssignments({ state: 'submitted' });
 
   if (students.isPending) return <Loading rows={5} height="h-16" />;
   if (students.isError) return <CabinetFailed error={students.error} onRetry={() => void students.refetch()} />;
@@ -62,6 +62,7 @@ export default function OverviewPage() {
           <QueueItem icon={Link2Off} tone="info" label={t('overview.notConnected')} hint={t('overview.notConnectedHint')} value={notConnected} href={`${BASE}/students?status=not_connected`} />
           <QueueItem icon={Pause} tone="warning" label={t('overview.paused')} hint={t('overview.pausedHint')} value={paused} href={`${BASE}/students?status=paused`} />
           <QueueItem icon={MessageCircleQuestion} tone="warning" label={t('overview.questions')} hint={t('overview.questionsHint')} value={unanswered} href={`${BASE}/messages`} />
+          <QueueItem icon={ClipboardCheck} tone="warning" label={t('overview.reviews')} hint={t('overview.reviewsHint')} value={toReview.data?.length ?? 0} href={`${BASE}/assignments?tab=review`} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LATER.map((q) => (

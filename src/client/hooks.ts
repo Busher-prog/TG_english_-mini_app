@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, newId } from '.';
 import type { Payload, QueryParams, Question, ResponseBody, Settings, Start } from './types';
@@ -56,6 +57,25 @@ export function useLesson(id: string) {
 
 export function useAssignments() {
   return useQuery({ queryKey: keys.assignments, queryFn: () => api().call('get_assignments', { query: { limit: 100 } }) });
+}
+
+/** Under keys.assignments so a submission refreshes it too. */
+export function useAssignment(id: string) {
+  return useQuery({ queryKey: [...keys.assignments, id], queryFn: () => api().call('get_assignments_id', { path: { id } }) });
+}
+
+/** "Opened" means the student looked at the assignment in the app, not that a message arrived. */
+export function useOpenAssignment(id: string) {
+  const qc = useQueryClient();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || !id) return;
+    done.current = true;
+    api()
+      .call('post_assignments_id_open', { path: { id } })
+      .then(() => qc.invalidateQueries({ queryKey: keys.assignments }))
+      .catch(() => undefined);
+  }, [id, qc]);
 }
 
 export function useThreads() {

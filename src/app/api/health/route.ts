@@ -19,6 +19,8 @@ const NAMES = [
   'APP_URL',
   'CRON_SECRET',
   'TEACHER_EMAILS',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'STORAGE_BUCKET',
 ] as const;
 
 /**
@@ -38,7 +40,14 @@ export async function GET() {
     }
   }
   return Response.json(
-    { auth: Boolean(supabaseUrl() && supabasePublicKey()), database, env, vercelEnv: process.env.VERCEL_ENV ?? null },
+    {
+      auth: Boolean(supabaseUrl() && supabasePublicKey()),
+      database,
+      // Where uploads go: Supabase Storage with the service key, otherwise the database (4 MB per file).
+      storage: (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) && process.env.SUPABASE_SERVICE_ROLE_KEY ? 'supabase' : 'database',
+      env,
+      vercelEnv: process.env.VERCEL_ENV ?? null,
+    },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }

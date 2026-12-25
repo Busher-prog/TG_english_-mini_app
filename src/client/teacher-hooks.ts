@@ -15,7 +15,9 @@ export const tkeys = {
   words: (id: string, q: QueryParams<'get_teacher_students_id_words'>) => ['t', 'words', id, q] as const,
   lessons: (q: QueryParams<'get_teacher_lessons'>) => ['t', 'lessons', q] as const,
   lesson: (id: string) => ['t', 'lesson', id] as const,
-  assignments: (studentId?: string) => ['t', 'assignments', studentId ?? ''] as const,
+  assignments: (q: QueryParams<'get_teacher_assignments'>) => ['t', 'assignments', q] as const,
+  works: (q: QueryParams<'get_teacher_works'>) => ['t', 'works', q] as const,
+  work: (id: string) => ['t', 'work', id] as const,
   threads: (studentId?: string) => ['t', 'threads', studentId ?? ''] as const,
   groups: ['t', 'groups'] as const,
   telegram: ['t', 'telegram'] as const,
@@ -65,11 +67,19 @@ export function useTeacherLessons(query: QueryParams<'get_teacher_lessons'> = {}
 }
 
 export function useTeacherLesson(id: string) {
-  return useQuery({ queryKey: tkeys.lesson(id), queryFn: () => call('get_teacher_lessons_id', { path: { id } }), refetchOnWindowFocus: false });
+  return useQuery({ queryKey: tkeys.lesson(id), queryFn: () => call('get_teacher_lessons_id', { path: { id } }), refetchOnWindowFocus: false, enabled: Boolean(id) });
 }
 
-export function useTeacherAssignments(studentId?: string) {
-  return useQuery({ queryKey: tkeys.assignments(studentId), queryFn: () => call('get_teacher_assignments', { query: { limit: 100, ...(studentId ? { studentId } : {}) } }) });
+export function useTeacherAssignments(query: QueryParams<'get_teacher_assignments'> = {}, enabled = true) {
+  return useQuery({ queryKey: tkeys.assignments(query), queryFn: () => call('get_teacher_assignments', { query: { limit: 100, ...query } }), enabled });
+}
+
+export function useWorks(query: QueryParams<'get_teacher_works'> = {}) {
+  return useQuery({ queryKey: tkeys.works(query), queryFn: () => call('get_teacher_works', { query }), placeholderData: keepPreviousData });
+}
+
+export function useWork(id: string, enabled = true) {
+  return useQuery({ queryKey: tkeys.work(id), queryFn: () => call('get_teacher_works_id', { path: { id } }), enabled: enabled && Boolean(id) });
 }
 
 export function useTeacherThreads(studentId?: string) {

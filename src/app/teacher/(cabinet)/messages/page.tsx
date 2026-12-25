@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useStudents, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Student, Thread } from '@/client/types';
+import { Attachments, FilePicker } from '@/components/cabinet/attachments';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, useErrorText, useFormat } from '@/components/cabinet/ui';
@@ -54,14 +55,16 @@ function Conversation({ thread, student }: { thread: Thread; student?: Student }
   const errorText = useErrorText();
   const reply = useTeacherWrite('post_teacher_threads_id_messages');
   const [text, setText] = useState('');
+  const [fileIds, setFileIds] = useState<string[]>([]);
   const name = student ? fullName(student.profile) : t('msg.student');
   const send = () => {
-    if (!text.trim()) return;
+    if (!text.trim() && !fileIds.length) return;
     reply.mutate(
-      { path: { id: thread.id }, body: { text: text.trim(), fileIds: [] } },
+      { path: { id: thread.id }, body: { ...(text.trim() ? { text: text.trim() } : {}), fileIds } },
       {
         onSuccess: () => {
           setText('');
+          setFileIds([]);
           toast(t('msg.sent'));
         },
         onError: (e) => toast(errorText(e), 'error'),
@@ -78,6 +81,7 @@ function Conversation({ thread, student }: { thread: Thread; student?: Student }
           <p className="text-xs text-muted-foreground">
             {t(catKey(thread.category))}
             {thread.context ? ` · ${t(`msg.about.${thread.context.kind}` as CabinetKey)}` : ''}
+            {thread.contextTitle ? `: ${thread.contextTitle}` : ''}
           </p>
         </div>
         {waiting(thread) ? (
@@ -95,7 +99,7 @@ function Conversation({ thread, student }: { thread: Thread; student?: Student }
           <li key={m.id} className={cn('flex', m.author === 'teacher' ? 'justify-end' : 'justify-start')}>
             <div className={cn('max-w-[75%] rounded-2xl px-4 py-2.5 text-sm', m.author === 'teacher' ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md bg-muted')}>
               {m.payload.text && <p className="whitespace-pre-wrap">{m.payload.text}</p>}
-              {m.payload.fileIds.length > 0 && <p>📎 {m.payload.fileIds.length}</p>}
+              <Attachments fileIds={m.payload.fileIds} />
               <p className={cn('mt-1 text-[11px]', m.author === 'teacher' ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{fmt.dateTime(m.sentAt)}</p>
             </div>
           </li>
@@ -121,8 +125,8 @@ function Conversation({ thread, student }: { thread: Thread; student?: Student }
           }}
         />
         <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{t('msg.textOnly')}</p>
-          <Button type="submit" size="sm" disabled={reply.isPending || !text.trim()} data-testid="teacher-send">
+          <FilePicker fileIds={fileIds} onChange={setFileIds} compact />
+          <Button type="submit" size="sm" disabled={reply.isPending || (!text.trim() && !fileIds.length)} data-testid="teacher-send">
             <Send className="size-4" /> {t('msg.send')}
           </Button>
         </div>

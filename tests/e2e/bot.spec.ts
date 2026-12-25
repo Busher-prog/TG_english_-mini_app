@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { signInitData } from '../../src/server/telegram/init-data';
+import { middayZone } from './daytime';
 
 /**
  * Stage T2 end to end on a real PostgreSQL: the teacher invites, the webhook binds the student's
@@ -75,7 +76,7 @@ test('invite → bind in Telegram → Mini App → question → answer from Tele
   // Teacher: a student and an invite (through the cabinet API with the session cookie).
   const created = await page.request.post('/api/v1/teacher/students', {
     headers: { 'Idempotency-Key': randomUUID() },
-    data: { firstName: 'Тимур', level: 'A2', native: 'ru', ui: 'ru', timezone: 'Europe/Kyiv', dailyLimit: 10, active: true },
+    data: { firstName: 'Тимур', level: 'A2', native: 'ru', ui: 'ru', timezone: middayZone(), dailyLimit: 10, active: true },
   });
   expect(created.ok()).toBeTruthy();
   const student = (await created.json()) as { id: string };

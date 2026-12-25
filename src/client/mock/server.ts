@@ -1103,6 +1103,17 @@ export class MockServer {
         ).map((a) => this.assignmentDto(a)),
       ),
 
+      get_assignments_id: h<'get_assignments_id'>(({ path }) => {
+        const a = this.assignments().find((x) => x.id === path?.id);
+        if (!a) throw fail(404, 'NOT_FOUND', 'Assignment not found');
+        return this.assignmentDto(a);
+      }),
+
+      post_assignments_id_open: h<'post_assignments_id_open'>(({ path }) => {
+        if (!this.assignments().some((x) => x.id === path?.id)) throw fail(404, 'NOT_FOUND', 'Assignment not found');
+        return { ok: true as const };
+      }),
+
       post_assignments_id_submissions: h<'post_assignments_id_submissions'>(({ path, body }) => {
         const a = this.assignments().find((x) => x.id === path?.id);
         if (!a) throw fail(404, 'NOT_FOUND', 'Assignment not found');

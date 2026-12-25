@@ -110,14 +110,15 @@ export interface ResolvedFile {
 
 /** GET /files/{id} and turn the short-lived URL into something an <img>/<a> can use. */
 export async function resolveFile(id: string, transport: ApiTransport = api()): Promise<ResolvedFile> {
-  const { url } = await transport.call('get_files_id', { path: { id } });
-  if (url.startsWith('mock-file://')) {
+  const found = await transport.call('get_files_id', { path: { id } });
+  if (found.url.startsWith('mock-file://')) {
     const stored = await mockFiles.get(id);
     if (!stored) throw new Error('File not found');
     return { url: URL.createObjectURL(stored.blob), mime: stored.blob.type, name: stored.name };
   }
-  const head = await fetch(url, { method: 'HEAD' }).catch(() => null);
-  return { url, mime: head?.headers.get('content-type') ?? '', name: 'file' };
+  if (found.mime) return { url: found.url, mime: found.mime, name: found.name ?? 'file' };
+  const head = await fetch(found.url, { method: 'HEAD' }).catch(() => null);
+  return { url: found.url, mime: head?.headers.get('content-type') ?? '', name: found.name ?? 'file' };
 }
 
 /** Plays GET /words/{id}/audio. "speech:" URLs use the browser speech engine (free, offline). */

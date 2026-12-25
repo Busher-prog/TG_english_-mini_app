@@ -94,7 +94,7 @@ export default function StudentPage() {
 function Overview({ student }: { student: Student }) {
   const progress = useStudentProgress(student.id, 30);
   const dashboard = useDashboard();
-  const assignments = useTeacherAssignments(student.id);
+  const assignments = useTeacherAssignments({ studentId: student.id });
   const lessons = useTeacherLessons({ studentId: student.id, limit: 3 });
   const row = dashboard.data?.rows.find((r) => r.student.id === student.id);
   const p = progress.data;
@@ -171,7 +171,7 @@ function Lessons({ studentId }: { studentId: string }) {
 }
 
 function Homework({ student }: { student: Student }) {
-  const assignments = useTeacherAssignments(student.id);
+  const assignments = useTeacherAssignments({ studentId: student.id });
   const [open, setOpen] = useState(false);
   return (
     <div className="space-y-3">
