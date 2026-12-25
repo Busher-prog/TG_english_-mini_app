@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getPool, hasDatabase, tx } from '@/server/db';
 import { deliverDue, planReminders } from '@/server/outbox';
 import { openDueSendings } from '@/server/services/decks';
+import { extendSeries } from '@/server/services/events';
 import { cleanupFiles } from '@/server/services/files';
 import { getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
@@ -27,6 +28,8 @@ async function tick(request: NextRequest) {
   // Sets sent with a later opening date: copy the cards now, before their messages go out.
   const opened = await tx((sql) => openDueSendings(sql, now));
   const cleaned = await tx((sql) => cleanupFiles(sql, now));
+  // Weekly lessons without an end date stay planned 26 weeks ahead.
+  const plannedLessons = await tx((sql) => extendSeries(sql, now));
   const base = appUrl(request.nextUrl.origin);
   const bot = getBot();
   const total = { sent: 0, skipped: 0, failed: 0, postponed: 0 };
@@ -36,7 +39,7 @@ async function tick(request: NextRequest) {
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += r[k];
     if (r.sent + r.skipped + r.failed + r.postponed < 25) break;
   }
-  return NextResponse.json({ ok: true, planned, opened, cleaned, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export const GET = tick;

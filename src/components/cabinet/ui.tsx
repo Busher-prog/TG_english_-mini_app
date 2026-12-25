@@ -32,6 +32,10 @@ export function useFormat() {
   return {
     date: (iso: string) => new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)),
     dateTime: (iso: string) => new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)),
+    time: (iso: string) => new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)),
+    /** «пн, 22 мар.»: a day heading in the calendar. */
+    day: (d: Date) => new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'short' }).format(d),
+    month: (d: Date) => new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(d),
   };
 }
 

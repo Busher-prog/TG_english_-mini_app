@@ -8,7 +8,10 @@ import { CabinetFailed } from '@/components/cabinet/ui';
 import { WorkBuilder, emptyStart, type BuilderStart } from '@/components/cabinet/work-builder';
 import { Loading, PageTitle } from '@/components/teacher/common';
 
-/** ?from=<work> duplicates an assignment or uses a template; ?lessonId= links it to a lesson and its students. */
+/**
+ * ?from=<work> duplicates an assignment or uses a template; ?lessonId= links it to a lesson and its students;
+ * ?studentId=&title=&instructions= prefill a review from «Перед уроком».
+ */
 export default function NewWorkPage() {
   const { t } = useCabinet();
   const params = useSearchParams();
@@ -35,12 +38,14 @@ export default function NewWorkPage() {
       groupIds: w.template ? [] : w.groupIds,
     };
   }
+  const studentId = params.get('studentId');
+  if (!source.data && studentId) start = { ...start, studentIds: [studentId], title: (params.get('title') ?? '').slice(0, 200), instructions: (params.get('instructions') ?? '').slice(0, 4000) };
   if (lessonId && lesson.data) start = { ...start, lessonId, studentIds: start.studentIds.length ? start.studentIds : lesson.data.draft.studentIds };
 
   return (
     <>
       <PageTitle back={{ href: `${BASE}/assignments`, label: t('nav.assignments') }} title={source.data ? (source.data.template ? t('work.fromTemplate') : t('work.duplicateTitle')) : t('work.new')} />
-      {waiting ? <Loading rows={3} height="h-24" /> : failed ? <CabinetFailed error={failed} /> : <WorkBuilder key={`${from}:${lessonId}`} start={start} />}
+      {waiting ? <Loading rows={3} height="h-24" /> : failed ? <CabinetFailed error={failed} /> : <WorkBuilder key={`${from}:${lessonId}:${studentId ?? ''}`} start={start} />}
     </>
   );
 }

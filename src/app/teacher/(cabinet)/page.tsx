@@ -1,11 +1,12 @@
 'use client';
 
-import { CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
+import { useEvents, useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
-import { CabinetFailed, StatusBadge, byName } from '@/components/cabinet/ui';
+import { CabinetFailed, StatusBadge, byName, useFormat } from '@/components/cabinet/ui';
+import { useState } from 'react';
 import { Avatar, Empty, Loading, PageTitle, Panel, fullName, td, th } from '@/components/teacher/common';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,6 @@ import { cn } from '@/lib/utils';
 /** Later-stage queues: shown so the teacher sees what is coming, without fake numbers. */
 const LATER: { key: CabinetKey; stage: string; group: 'learning' | 'money' }[] = [
   { key: 'overview.inactive', stage: 'T3', group: 'learning' },
-  { key: 'overview.lessonsToday', stage: 'T5', group: 'learning' },
   { key: 'overview.claims', stage: 'T6', group: 'money' },
   { key: 'overview.overdue', stage: 'T6', group: 'money' },
 ];
@@ -35,10 +35,17 @@ function QueueItem({ icon: Icon, label, hint, value, href, tone }: { icon: Lucid
 
 export default function OverviewPage() {
   const { t } = useCabinet();
+  const fmt = useFormat();
   const students = useStudents();
   const groups = useGroups();
   const threads = useTeacherThreads();
   const toReview = useTeacherAssignments({ state: 'submitted' });
+  const [day] = useState(() => {
+    const d = new Date();
+    return { from: new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString(), to: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString() };
+  });
+  const today = useEvents(day);
+  const todayPlanned = (today.data ?? []).filter((e) => e.status !== 'cancelled');
 
   if (students.isPending) return <Loading rows={5} height="h-16" />;
   if (students.isError) return <CabinetFailed error={students.error} onRetry={() => void students.refetch()} />;
@@ -62,6 +69,14 @@ export default function OverviewPage() {
           <QueueItem icon={Link2Off} tone="info" label={t('overview.notConnected')} hint={t('overview.notConnectedHint')} value={notConnected} href={`${BASE}/students?status=not_connected`} />
           <QueueItem icon={Pause} tone="warning" label={t('overview.paused')} hint={t('overview.pausedHint')} value={paused} href={`${BASE}/students?status=paused`} />
           <QueueItem icon={MessageCircleQuestion} tone="warning" label={t('overview.questions')} hint={t('overview.questionsHint')} value={unanswered} href={`${BASE}/messages`} />
+          <QueueItem
+            icon={CalendarClock}
+            tone="info"
+            label={t('overview.lessonsToday')}
+            hint={todayPlanned.length ? todayPlanned.map((e) => `${fmt.time(e.startsAt)} ${e.title}`).join(' · ') : t('overview.noLessonsToday')}
+            value={todayPlanned.length}
+            href={`${BASE}/calendar?view=day`}
+          />
           <QueueItem icon={ClipboardCheck} tone="warning" label={t('overview.reviews')} hint={t('overview.reviewsHint')} value={toReview.data?.length ?? 0} href={`${BASE}/assignments?tab=review`} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

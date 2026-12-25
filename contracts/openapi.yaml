@@ -2463,6 +2463,211 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /teacher/events:
+    get:
+      operationId: get_teacher_events
+      tags:
+      - teacher
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema: &id004
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema: *id004
+      - name: studentId
+        in: query
+        required: false
+        schema: &id005
+          type: string
+          format: uuid
+      - name: groupId
+        in: query
+        required: false
+        schema: *id005
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_events
+      description: One lesson, or a weekly series. Returns the created lessons.
+      tags:
+      - teacher
+      parameters:
+      - &id007
+        name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+  /teacher/events/{id}:
+    get:
+      operationId: get_teacher_events_id
+      tags:
+      - teacher
+      parameters:
+      - &id006
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_events_id
+      description: Move or edit. A moved lesson keeps its id.
+      tags:
+      - teacher
+      parameters:
+      - *id006
+      - *id007
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdate'
+    delete:
+      operationId: delete_teacher_events_id
+      description: Removes planned lessons created by mistake (this one, or this and later ones of the series). Lessons that took place stay.
+      tags:
+      - teacher
+      parameters:
+      - *id006
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - one
+          - following
+      - *id007
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Removed'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/events/{id}/attendance:
+    put:
+      operationId: put_teacher_events_id_attendance
+      description: Took place, cancelled, missed, or back to planned; attendance per participant. Each change is kept in the history.
+      tags:
+      - teacher
+      parameters:
+      - *id006
+      - *id007
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Event'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceInput'
+  /teacher/students/{id}/brief:
+    get:
+      operationId: get_teacher_students_id_brief
+      tags:
+      - teacher
+      parameters:
+      - *id006
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Brief'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   schemas:
     Error:
@@ -2956,10 +3161,10 @@ components:
           type: integer
         draft:
           $ref: '#/components/schemas/Draft'
-        publishedAt: &id004
+        publishedAt: &id008
           type: string
           format: date-time
-        updatedAt: *id004
+        updatedAt: *id008
       required:
       - id
       - version
@@ -3247,8 +3452,8 @@ components:
           type: integer
         bestScore:
           type: integer
-        assignedAt: *id004
-        openedAt: *id004
+        assignedAt: *id008
+        openedAt: *id008
       required:
       - id
       - studentId
@@ -4104,7 +4309,7 @@ components:
           type: string
           format: date-time
           description: Hidden from students and no message until then.
-        dueAt: *id004
+        dueAt: *id008
         studentIds:
           type: array
           items: *id001
@@ -4132,7 +4337,7 @@ components:
         fileIds:
           type: array
           items: *id001
-        dueAt: *id004
+        dueAt: *id008
       required:
       - title
       - fileIds
@@ -4148,8 +4353,8 @@ components:
           $ref: '#/components/schemas/AssignmentStatus'
         overdue:
           type: boolean
-        openedAt: *id004
-        submittedAt: *id004
+        openedAt: *id008
+        submittedAt: *id008
         attempts:
           type: integer
         practiced:
@@ -4188,15 +4393,15 @@ components:
         lessonId: *id001
         lessonTitle:
           type: string
-        opensAt: *id004
-        dueAt: *id004
+        opensAt: *id008
+        dueAt: *id008
         groupIds:
           type: array
           items: *id001
         template:
           type: boolean
-        createdAt: *id004
-        revokedAt: *id004
+        createdAt: *id008
+        revokedAt: *id008
         students:
           type: array
           items:
@@ -4214,6 +4419,243 @@ components:
       - createdAt
       - students
       - toReview
+    EventStatus:
+      type: string
+      enum:
+      - scheduled
+      - done
+      - cancelled
+      - missed
+      description: scheduled — planned (shown as «Перенесено» when movedFrom is set); done — took place; cancelled — called off, free by default; missed — the student did not come.
+    Attendance:
+      type: string
+      enum:
+      - present
+      - absent
+      - excused
+    EventAttendee:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id005
+        name:
+          type: string
+        attendance:
+          $ref: '#/components/schemas/Attendance'
+      required:
+      - studentId
+      - name
+    Repeat:
+      type: object
+      additionalProperties: false
+      description: Weekly rule. Occurrences are created up to until, count or 26 weeks ahead (then topped up daily).
+      properties:
+        weekdays:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+          description: 1 = Monday … 7 = Sunday
+        intervalWeeks:
+          type: integer
+          minimum: 1
+          maximum: 4
+        until:
+          type: string
+          format: date
+        count:
+          type: integer
+          minimum: 1
+          maximum: 200
+        timezone:
+          type: string
+          description: IANA zone the lesson time is kept in across daylight saving changes.
+      required:
+      - weekdays
+      - intervalWeeks
+      - timezone
+    Event:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id005
+        title:
+          type: string
+        startsAt: *id004
+        endsAt: *id004
+        durationMin:
+          type: integer
+        status:
+          $ref: '#/components/schemas/EventStatus'
+        movedFrom: *id004
+        seriesId: *id005
+        repeat:
+          $ref: '#/components/schemas/Repeat'
+        groupId: *id005
+        groupName:
+          type: string
+        lessonId: *id005
+        lessonTitle:
+          type: string
+        note:
+          type: string
+        attendees:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventAttendee'
+        needsConfirmation:
+          type: boolean
+          description: 'Still scheduled after its end: ask the teacher whether it took place.'
+      required:
+      - id
+      - title
+      - startsAt
+      - endsAt
+      - durationMin
+      - status
+      - note
+      - attendees
+      - needsConfirmation
+    EventInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        startsAt: *id004
+        durationMin:
+          type: integer
+        studentIds:
+          type: array
+          items: *id005
+        groupId:
+          type: string
+          format: uuid
+          description: Current members join; later changes to the group do not move people between existing lessons.
+        lessonId: *id005
+        note:
+          type: string
+        repeat:
+          $ref: '#/components/schemas/Repeat'
+      required:
+      - startsAt
+      - durationMin
+      - studentIds
+    EventUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        startsAt: *id004
+        durationMin:
+          type: integer
+        note:
+          type: string
+        lessonId:
+          type: string
+          format: uuid
+          nullable: true
+          description: null unlinks the lesson notes.
+        scope:
+          type: string
+          enum:
+          - one
+          - following
+          description: 'following: time of day, duration, title and note change for this and later planned lessons of the series; the date changes only for this one.'
+      required:
+      - startsAt
+      - durationMin
+    AttendanceInput:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/EventStatus'
+        attendees:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              studentId: *id005
+              attendance:
+                $ref: '#/components/schemas/Attendance'
+            required:
+            - studentId
+            - attendance
+      required:
+      - status
+      - attendees
+    Removed:
+      type: object
+      additionalProperties: false
+      properties:
+        removed:
+          type: integer
+      required:
+      - removed
+    BriefWord:
+      type: object
+      additionalProperties: false
+      properties:
+        wordId: *id005
+        en:
+          type: string
+        translation:
+          type: string
+        reason:
+          type: string
+          enum:
+          - difficult
+          - mistakes
+          - check
+      required:
+      - wordId
+      - en
+      - translation
+      - reason
+    Brief:
+      type: object
+      additionalProperties: false
+      description: 'Before the next lesson: what changed since the last lesson that took place. Teacher only.'
+      properties:
+        nextEvent:
+          $ref: '#/components/schemas/Event'
+        lastEvent:
+          $ref: '#/components/schemas/Event'
+        since: *id004
+        open:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+          description: 'Not done yet: to do, returned or overdue.'
+        submitted:
+          type: integer
+          description: Works waiting for review.
+        words:
+          type: array
+          items:
+            $ref: '#/components/schemas/BriefWord'
+          description: 'Up to 5 words to go over: difficult, repeated test mistakes, «check at the lesson».'
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Thread'
+          description: Questions since the last lesson.
+        practiceDays:
+          type: integer
+          description: Days with practice since the last lesson.
+        note:
+          type: string
+          description: The teacher’s private note.
+      required:
+      - open
+      - submitted
+      - words
+      - questions
+      - practiceDays
   securitySchemes:
     Bearer:
       type: http
