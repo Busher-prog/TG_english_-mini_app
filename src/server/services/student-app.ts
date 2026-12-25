@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import type { Day, Home, Session, Settings, Stats, Student } from '@/client/types';
-import { addDays, isValidTime, localDate } from '@/domain/time';
+import { isDifficult, statusOf } from '@/domain/srs';
+import { bestStreak, currentStreak, qualifies } from '@/domain/streak';
+import { addDays, isValidTime, localDate, zonedInstant } from '@/domain/time';
 import type { Sql } from '../db';
 import { fail } from '../errors';
 import { verifyInitData } from '../telegram/init-data';
+import { dueWords, newAllowance, newWords } from './practice';
 import { getStudent, hashToken } from './students';
+import { wordRows } from './words';
 
 /**
  * The student's side of the server: Telegram sign-in, the bearer session and the parts of the Mini
- * App that exist on real data at stage T2. Words, lessons, practice and homework are filled by the
- * teacher from stage T3/T4; until then those lists are empty.
+ * App. Words come from sets the teacher sends (stage T3); lessons and homework arrive with T4.
  */
 
 export const SESSION_TTL_MS = 60 * 60_000;
@@ -92,34 +95,70 @@ export async function putSettings(sql: Sql, p: StudentPrincipal, body: Partial<S
   return settings;
 }
 
-/** Statistics over the stored words. Practice history arrives with stage T3; until then counts are zero. */
+/** Progress over the stored words and practice history (SPEC §11). Homework counts arrive with T4. */
 export async function stats(sql: Sql, p: StudentPrincipal, days: number, now: Date): Promise<Stats> {
   if (!Number.isInteger(days) || days < 1 || days > 365) throw fail(422, 'VALIDATION', 'days must be 1–365');
   const today = localDate(now, p.timezone);
   const from = addDays(today, -(days - 1));
-  const { rows } = await sql.query<{ total: number; learned: number }>(
-    'SELECT count(*)::int AS total, count(*) FILTER (WHERE stage >= 6)::int AS learned FROM learning.words WHERE student_id = $1',
-    [p.id],
-  );
-  const added = await sql.query<{ day: string; n: number }>(
-    `SELECT to_char(created_at AT TIME ZONE $2, 'YYYY-MM-DD') AS day, count(*)::int AS n
-       FROM learning.words WHERE student_id = $1 GROUP BY 1`,
+  const words = await wordRows(sql, p.id);
+  const day = (col: string) => `to_char(${col} AT TIME ZONE $2, 'YYYY-MM-DD')`;
+  // One connection runs one query at a time: these go in sequence.
+  const answers = await sql.query<{ day: string; n: number; seconds: number; cards: number }>(
+    `SELECT ${day('answered_at')} AS day, count(*)::int AS n, sum(seconds)::int AS seconds, count(*) FILTER (WHERE mode = 'cards')::int AS cards
+       FROM learning.answers WHERE student_id = $1 GROUP BY 1`,
     [p.id, p.timezone],
   );
+  const daily = await sql.query<{ day: string }>(
+    `SELECT DISTINCT ${day('finished_at')} AS day FROM learning.practice
+      WHERE student_id = $1 AND finished_at IS NOT NULL AND scope = 'daily' AND completed > 0`,
+    [p.id, p.timezone],
+  );
+  const added = await sql.query<{ day: string; n: number }>(
+    `SELECT ${day('created_at')} AS day, count(*)::int AS n FROM learning.words WHERE student_id = $1 GROUP BY 1`,
+    [p.id, p.timezone],
+  );
+  const totals = await sql.query<{ sessions: number; correct: number; tested: number }>(
+    `SELECT (SELECT count(*) FROM learning.practice WHERE student_id = $1 AND finished_at IS NOT NULL AND completed > 0)::int AS sessions,
+            count(*) FILTER (WHERE correct)::int AS correct, count(correct)::int AS tested
+       FROM learning.answers WHERE student_id = $1`,
+    [p.id],
+  );
+  const byDay = new Map(answers.rows.map((r) => [r.day, r]));
+  const dailyDays = new Set(daily.rows.map((r) => r.day));
   const addedBy = new Map(added.rows.map((r) => [r.day, r.n]));
+  const qualified = new Set<string>();
+  for (const d of new Set([...byDay.keys(), ...dailyDays])) {
+    if (qualifies({ dailyFinished: dailyDays.has(d), cardAnswers: byDay.get(d)?.cards ?? 0, submitted: false })) qualified.add(d);
+  }
   const list: Day[] = [];
-  for (let d = from; d <= today; d = addDays(d, 1)) list.push({ date: d, reviewed: 0, added: addedBy.get(d) ?? 0, seconds: 0, qualified: false });
-  const r = rows[0] ?? { total: 0, learned: 0 };
-  return { total: r.total, learned: r.learned, difficult: 0, streak: 0, bestStreak: 0, sessions: 0, correct: 0, tested: 0, homeworkDone: 0, days: list };
+  for (let d = from; d <= today; d = addDays(d, 1)) {
+    const a = byDay.get(d);
+    list.push({ date: d, reviewed: a?.n ?? 0, added: addedBy.get(d) ?? 0, seconds: a?.seconds ?? 0, qualified: qualified.has(d) });
+  }
+  const t = totals.rows[0] ?? { sessions: 0, correct: 0, tested: 0 };
+  return {
+    total: words.length,
+    learned: words.filter((w) => statusOf(w.stage) === 'learned').length,
+    difficult: words.filter((w) => isDifficult(w.ratings)).length,
+    streak: currentStreak(qualified, today),
+    bestStreak: bestStreak(qualified),
+    sessions: t.sessions,
+    correct: t.correct,
+    tested: t.tested,
+    homeworkDone: 0,
+    days: list,
+  };
 }
 
 export async function home(sql: Sql, p: StudentPrincipal, now: Date): Promise<Home> {
-  const { rows } = await sql.query<{ due: number; fresh: number }>(
-    `SELECT count(*) FILTER (WHERE stage > 0 AND due_at <= $2)::int AS due, count(*) FILTER (WHERE stage = 0)::int AS fresh
-       FROM learning.words WHERE student_id = $1`,
-    [p.id, now],
+  const words = await wordRows(sql, p.id);
+  const due = dueWords(words, now).length;
+  const fresh = Math.min(newWords(words).length, await newAllowance(sql, p, now));
+  const dayStart = zonedInstant(localDate(now, p.timezone), '00:00', p.timezone);
+  const { rows } = await sql.query<{ n: number }>(
+    `SELECT count(DISTINCT word_id)::int AS n FROM learning.answers WHERE student_id = $1 AND mode = 'cards' AND scope = 'daily' AND answered_at >= $2`,
+    [p.id, dayStart],
   );
-  const due = rows[0]?.due ?? 0;
-  const fresh = Math.min(rows[0]?.fresh ?? 0, p.dailyLimit);
-  return { student: await me(sql, p, now), stats: await stats(sql, p, 30, now), due, new: fresh, completedToday: 0, target: due + fresh };
+  const completedToday = rows[0]?.n ?? 0;
+  return { student: await me(sql, p, now), stats: await stats(sql, p, 30, now), due, new: fresh, completedToday, target: completedToday + due + fresh };
 }

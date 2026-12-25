@@ -56,6 +56,20 @@ export const routes = {
   post_files_id_complete: { method: 'POST', path: '/files/{id}/complete', role: 'both' },
   get_files_id: { method: 'GET', path: '/files/{id}', role: 'both' },
   get_words_id_audio: { method: 'GET', path: '/words/{id}/audio', role: 'student' },
+  get_decks: { method: 'GET', path: '/decks', role: 'student' },
+  get_decks_id: { method: 'GET', path: '/decks/{id}', role: 'student' },
+  get_teacher_decks: { method: 'GET', path: '/teacher/decks', role: 'teacher' },
+  post_teacher_decks: { method: 'POST', path: '/teacher/decks', role: 'teacher' },
+  get_teacher_decks_id: { method: 'GET', path: '/teacher/decks/{id}', role: 'teacher' },
+  put_teacher_decks_id: { method: 'PUT', path: '/teacher/decks/{id}', role: 'teacher' },
+  delete_teacher_decks_id: { method: 'DELETE', path: '/teacher/decks/{id}', role: 'teacher' },
+  post_teacher_decks_id_preview: { method: 'POST', path: '/teacher/decks/{id}/preview', role: 'teacher' },
+  post_teacher_decks_id_assign: { method: 'POST', path: '/teacher/decks/{id}/assign', role: 'teacher' },
+  post_teacher_decks_id_sync: { method: 'POST', path: '/teacher/decks/{id}/sync', role: 'teacher' },
+  delete_teacher_deck_assignments_id: { method: 'DELETE', path: '/teacher/deck-assignments/{id}', role: 'teacher' },
+  get_teacher_students_id_cards: { method: 'GET', path: '/teacher/students/{id}/cards', role: 'teacher' },
+  get_teacher_students_id_words_wordid_answers: { method: 'GET', path: '/teacher/students/{id}/words/{wordId}/answers', role: 'teacher' },
+  post_teacher_students_id_minitest: { method: 'POST', path: '/teacher/students/{id}/minitest', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;

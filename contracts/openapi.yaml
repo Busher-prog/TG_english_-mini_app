@@ -1825,6 +1825,438 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /decks:
+    get:
+      operationId: get_decks
+      tags:
+      - student
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentDeck'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /decks/{id}:
+    get:
+      operationId: get_decks_id
+      tags:
+      - student
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentDeck'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/decks:
+    get:
+      operationId: get_teacher_decks
+      tags:
+      - teacher
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeckSummary'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_decks
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckInput'
+  /teacher/decks/{id}:
+    get:
+      operationId: get_teacher_decks_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_decks_id
+      description: Saves the library copy. Sent copies do not change; see /sync.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckInput'
+    delete:
+      operationId: delete_teacher_decks_id
+      description: Archives the set. Sent words and history stay with the students.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/decks/{id}/preview:
+    post:
+      operationId: post_teacher_decks_id_preview
+      description: Who would get the set and how many words are new or already known for each student. Writes nothing.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignPreview'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recipients'
+  /teacher/decks/{id}/assign:
+    post:
+      operationId: post_teacher_decks_id_assign
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeckAssignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignInput'
+  /teacher/decks/{id}/sync:
+    post:
+      operationId: post_teacher_decks_id_sync
+      description: Applies corrected card texts to copies already sent. Progress is kept; new and removed cards are not sent.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResult'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/deck-assignments/{id}:
+    delete:
+      operationId: delete_teacher_deck_assignments_id
+      description: Revokes a sending. Words with answers and words from other sets or lessons stay.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/cards:
+    get:
+      operationId: get_teacher_students_id_cards
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: filter
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - difficult
+          - mistakes
+          - check
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardReport'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/words/{wordId}/answers:
+    get:
+      operationId: get_teacher_students_id_words_wordid_answers
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: wordId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnswerLog'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/minitest:
+    post:
+      operationId: post_teacher_students_id_minitest
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeckAssignment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MiniTest'
 components:
   schemas:
     Error:
@@ -2394,6 +2826,10 @@ components:
         previousId:
           type: string
           format: uuid
+        deckId:
+          type: string
+          format: uuid
+          description: With scope=custom, only the words of this set (a StudentDeck id).
         limit:
           type: integer
       required:
@@ -2881,6 +3317,504 @@ components:
           format: uuid
       required:
       - confirmId
+    DeckItem:
+      type: object
+      additionalProperties: false
+      description: A card of a set. Keep id to correct the same card; omit it for a new card.
+      properties:
+        id:
+          type: string
+          format: uuid
+        term:
+          $ref: '#/components/schemas/Term'
+      required:
+      - term
+    DeckInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        topic:
+          type: string
+        level:
+          type: string
+          enum:
+          - A1
+          - A2
+          - B1
+          - B2
+          - C1
+          - C2
+        native:
+          type: string
+          enum:
+          - uk
+          - ru
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeckItem'
+      required:
+      - title
+      - native
+      - items
+    DeckSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        topic:
+          type: string
+        level:
+          type: string
+        native:
+          type: string
+          enum:
+          - uk
+          - ru
+        revision:
+          type: integer
+        itemCount:
+          type: integer
+        studentCount:
+          type: integer
+          description: Students who received any version and were not revoked.
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - native
+      - revision
+      - itemCount
+      - studentCount
+      - updatedAt
+    Deck:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        topic:
+          type: string
+        level:
+          type: string
+        native:
+          type: string
+          enum:
+          - uk
+          - ru
+        revision:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeckItem'
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeckAssignment'
+        outdated:
+          type: integer
+          description: Students whose sent copy is older than the library version.
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - native
+      - revision
+      - items
+      - assignments
+      - outdated
+      - updatedAt
+    Recipients:
+      type: object
+      additionalProperties: false
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - studentIds
+      - groupIds
+    PreviewRow:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/StudentStatus'
+        new:
+          type: integer
+        known:
+          type: integer
+        dailyLimit:
+          type: integer
+        languageMismatch:
+          type: boolean
+          description: The student's native language differs from the set's translations; the set cannot be sent to them.
+      required:
+      - studentId
+      - name
+      - status
+      - new
+      - known
+      - dailyLimit
+      - languageMismatch
+    AssignPreview:
+      type: object
+      additionalProperties: false
+      properties:
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRow'
+        items:
+          type: integer
+      required:
+      - students
+      - items
+    AssignInput:
+      type: object
+      additionalProperties: false
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        mode:
+          type: string
+          enum:
+          - dictionary
+          - practice
+          - test
+        dueAt:
+          type: string
+          format: date-time
+      required:
+      - studentIds
+      - groupIds
+      - mode
+    AssignedStudent:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        new:
+          type: integer
+        known:
+          type: integer
+        practiced:
+          type: integer
+        learned:
+          type: integer
+        bestScore:
+          type: integer
+          description: Best full test attempt, percent.
+      required:
+      - studentId
+      - name
+      - new
+      - known
+      - practiced
+      - learned
+    DeckAssignment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deckId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        revision:
+          type: integer
+        mode:
+          type: string
+          enum:
+          - dictionary
+          - practice
+          - test
+        dueAt:
+          type: string
+          format: date-time
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        items:
+          type: integer
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignedStudent'
+        createdAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - deckId
+      - title
+      - revision
+      - mode
+      - groupIds
+      - items
+      - students
+      - createdAt
+    SyncResult:
+      type: object
+      additionalProperties: false
+      properties:
+        updated:
+          type: integer
+        skipped:
+          type: integer
+          description: Copies left as they were because the student already has the corrected word separately.
+      required:
+      - updated
+      - skipped
+    LastTest:
+      type: object
+      additionalProperties: false
+      properties:
+        correct:
+          type: boolean
+        given:
+          type: string
+        expected:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+      - correct
+      - at
+    CardRow:
+      type: object
+      additionalProperties: false
+      properties:
+        word:
+          $ref: '#/components/schemas/Word'
+        ratings:
+          type: array
+          description: Last card ratings, oldest first.
+          items:
+            type: string
+            enum:
+            - again
+            - hard
+            - good
+            - easy
+        lastTest:
+          $ref: '#/components/schemas/LastTest'
+        difficult:
+          type: boolean
+        mistakes:
+          type: boolean
+          description: Repeated test mistakes (at least two among the last five test answers).
+        check:
+          type: boolean
+          description: Rated Good/Easy, then failed the latest test of the same word.
+        lastAnswerAt:
+          type: string
+          format: date-time
+      required:
+      - word
+      - ratings
+      - difficult
+      - mistakes
+      - check
+    Accuracy:
+      type: object
+      additionalProperties: false
+      properties:
+        correct:
+          type: integer
+        total:
+          type: integer
+      required:
+      - correct
+      - total
+    CardReport:
+      type: object
+      additionalProperties: false
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/CardRow'
+        total:
+          type: integer
+        difficult:
+          type: integer
+        mistakes:
+          type: integer
+        check:
+          type: integer
+        firstTry:
+          $ref: '#/components/schemas/Accuracy'
+        repeat:
+          $ref: '#/components/schemas/Accuracy'
+        decks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentDeck'
+      required:
+      - rows
+      - total
+      - difficult
+      - mistakes
+      - check
+      - firstTry
+      - repeat
+      - decks
+    AnswerLog:
+      type: object
+      additionalProperties: false
+      properties:
+        at:
+          type: string
+          format: date-time
+        mode:
+          type: string
+          enum:
+          - cards
+          - choice
+          - writing
+          - match
+        side:
+          type: string
+          enum:
+          - en
+          - native
+        prompt:
+          type: string
+        given:
+          type: string
+        expected:
+          type: string
+        rating:
+          type: string
+          enum:
+          - again
+          - hard
+          - good
+          - easy
+        correct:
+          type: boolean
+        seconds:
+          type: integer
+        stageBefore:
+          type: integer
+        stageAfter:
+          type: integer
+      required:
+      - at
+      - mode
+      - seconds
+    MiniTest:
+      type: object
+      additionalProperties: false
+      properties:
+        wordIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        dueAt:
+          type: string
+          format: date-time
+      required:
+      - wordIds
+    StudentDeck:
+      type: object
+      additionalProperties: false
+      description: A set the teacher sent to this student (one sending).
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        mode:
+          type: string
+          enum:
+          - dictionary
+          - practice
+          - test
+        dueAt:
+          type: string
+          format: date-time
+        total:
+          type: integer
+        practiced:
+          type: integer
+          description: Different cards answered at least once since the set was sent.
+        learned:
+          type: integer
+        bestScore:
+          type: integer
+          description: Best full test attempt on this set, percent.
+        passed:
+          type: boolean
+          description: Practice — every card answered at least once; test — a full attempt with at least 80%.
+        wordIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - mode
+      - total
+      - practiced
+      - learned
+      - passed
+      - wordIds
+      - createdAt
   securitySchemes:
     Bearer:
       type: http

@@ -744,6 +744,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_decks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/decks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_decks_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_decks"];
+        put?: never;
+        post: operations["post_teacher_decks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/decks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_decks_id"];
+        /** @description Saves the library copy. Sent copies do not change; see /sync. */
+        put: operations["put_teacher_decks_id"];
+        post?: never;
+        /** @description Archives the set. Sent words and history stay with the students. */
+        delete: operations["delete_teacher_decks_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/decks/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Who would get the set and how many words are new or already known for each student. Writes nothing. */
+        post: operations["post_teacher_decks_id_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/decks/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_decks_id_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/decks/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Applies corrected card texts to copies already sent. Progress is kept; new and removed cards are not sent. */
+        post: operations["post_teacher_decks_id_sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/deck-assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Revokes a sending. Words with answers and words from other sets or lessons stay. */
+        delete: operations["delete_teacher_deck_assignments_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_students_id_cards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/words/{wordId}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_students_id_words_wordid_answers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/minitest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_students_id_minitest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -947,6 +1128,11 @@ export interface components {
             wordIds?: string[];
             /** Format: uuid */
             previousId?: string;
+            /**
+             * Format: uuid
+             * @description With scope=custom, only the words of this set (a StudentDeck id).
+             */
+            deckId?: string;
             limit?: number;
         };
         Option: {
@@ -1133,6 +1319,191 @@ export interface components {
         Delete: {
             /** Format: uuid */
             confirmId: string;
+        };
+        /** @description A card of a set. Keep id to correct the same card; omit it for a new card. */
+        DeckItem: {
+            /** Format: uuid */
+            id?: string;
+            term: components["schemas"]["Term"];
+        };
+        DeckInput: {
+            title: string;
+            topic?: string;
+            /** @enum {string} */
+            level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+            /** @enum {string} */
+            native: "uk" | "ru";
+            items: components["schemas"]["DeckItem"][];
+        };
+        DeckSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            topic?: string;
+            level?: string;
+            /** @enum {string} */
+            native: "uk" | "ru";
+            revision: number;
+            itemCount: number;
+            /** @description Students who received any version and were not revoked. */
+            studentCount: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        Deck: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            topic?: string;
+            level?: string;
+            /** @enum {string} */
+            native: "uk" | "ru";
+            revision: number;
+            items: components["schemas"]["DeckItem"][];
+            assignments: components["schemas"]["DeckAssignment"][];
+            /** @description Students whose sent copy is older than the library version. */
+            outdated: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        Recipients: {
+            studentIds: string[];
+            groupIds: string[];
+        };
+        PreviewRow: {
+            /** Format: uuid */
+            studentId: string;
+            name: string;
+            status: components["schemas"]["StudentStatus"];
+            new: number;
+            known: number;
+            dailyLimit: number;
+            /** @description The student's native language differs from the set's translations; the set cannot be sent to them. */
+            languageMismatch: boolean;
+        };
+        AssignPreview: {
+            students: components["schemas"]["PreviewRow"][];
+            items: number;
+        };
+        AssignInput: {
+            studentIds: string[];
+            groupIds: string[];
+            /** @enum {string} */
+            mode: "dictionary" | "practice" | "test";
+            /** Format: date-time */
+            dueAt?: string;
+        };
+        AssignedStudent: {
+            /** Format: uuid */
+            studentId: string;
+            name: string;
+            new: number;
+            known: number;
+            practiced: number;
+            learned: number;
+            /** @description Best full test attempt, percent. */
+            bestScore?: number;
+        };
+        DeckAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            deckId: string;
+            title: string;
+            revision: number;
+            /** @enum {string} */
+            mode: "dictionary" | "practice" | "test";
+            /** Format: date-time */
+            dueAt?: string;
+            groupIds: string[];
+            items: number;
+            students: components["schemas"]["AssignedStudent"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt?: string;
+        };
+        SyncResult: {
+            updated: number;
+            /** @description Copies left as they were because the student already has the corrected word separately. */
+            skipped: number;
+        };
+        LastTest: {
+            correct: boolean;
+            given?: string;
+            expected?: string;
+            /** Format: date-time */
+            at: string;
+        };
+        CardRow: {
+            word: components["schemas"]["Word"];
+            /** @description Last card ratings, oldest first. */
+            ratings: ("again" | "hard" | "good" | "easy")[];
+            lastTest?: components["schemas"]["LastTest"];
+            difficult: boolean;
+            /** @description Repeated test mistakes (at least two among the last five test answers). */
+            mistakes: boolean;
+            /** @description Rated Good/Easy, then failed the latest test of the same word. */
+            check: boolean;
+            /** Format: date-time */
+            lastAnswerAt?: string;
+        };
+        Accuracy: {
+            correct: number;
+            total: number;
+        };
+        CardReport: {
+            rows: components["schemas"]["CardRow"][];
+            total: number;
+            difficult: number;
+            mistakes: number;
+            check: number;
+            firstTry: components["schemas"]["Accuracy"];
+            repeat: components["schemas"]["Accuracy"];
+            decks: components["schemas"]["StudentDeck"][];
+        };
+        AnswerLog: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            mode: "cards" | "choice" | "writing" | "match";
+            /** @enum {string} */
+            side?: "en" | "native";
+            prompt?: string;
+            given?: string;
+            expected?: string;
+            /** @enum {string} */
+            rating?: "again" | "hard" | "good" | "easy";
+            correct?: boolean;
+            seconds: number;
+            stageBefore?: number;
+            stageAfter?: number;
+        };
+        MiniTest: {
+            wordIds: string[];
+            /** Format: date-time */
+            dueAt?: string;
+        };
+        /** @description A set the teacher sent to this student (one sending). */
+        StudentDeck: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            mode: "dictionary" | "practice" | "test";
+            /** Format: date-time */
+            dueAt?: string;
+            total: number;
+            /** @description Different cards answered at least once since the set was sent. */
+            practiced: number;
+            learned: number;
+            /** @description Best full test attempt on this set, percent. */
+            bestScore?: number;
+            /** @description Practice — every card answered at least once; test — a full attempt with at least 80%. */
+            passed: boolean;
+            wordIds: string[];
+            /** Format: date-time */
+            createdAt: string;
         };
     };
     responses: never;
@@ -3026,6 +3397,473 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Url"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_decks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentDeck"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_decks_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentDeck"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_decks: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckSummary"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_decks: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_decks_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_decks_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deck"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_decks_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_decks_id_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Recipients"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignPreview"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_decks_id_assign: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckAssignment"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_decks_id_sync: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResult"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_deck_assignments_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_cards: {
+        parameters: {
+            query?: {
+                filter?: "all" | "difficult" | "mistakes" | "check";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardReport"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_words_wordid_answers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                wordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerLog"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_students_id_minitest: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MiniTest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckAssignment"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
