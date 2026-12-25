@@ -22,6 +22,9 @@ export const tkeys = {
   groups: ['t', 'groups'] as const,
   events: (q: QueryParams<'get_teacher_events'>) => ['t', 'events', q] as const,
   brief: (id: string) => ['t', 'brief', id] as const,
+  billing: (q: QueryParams<'get_teacher_billing'>) => ['t', 'billing', q] as const,
+  studentBilling: (id: string) => ['t', 'student-billing', id] as const,
+  payers: ['t', 'payers'] as const,
   telegram: ['t', 'telegram'] as const,
   decks: (q: string) => ['t', 'decks', q] as const,
   deck: (id: string) => ['t', 'deck', id] as const,
@@ -78,6 +81,18 @@ export function useTeacherAssignments(query: QueryParams<'get_teacher_assignment
 
 export function useEvents(query: QueryParams<'get_teacher_events'>, enabled = true) {
   return useQuery({ queryKey: tkeys.events(query), queryFn: () => call('get_teacher_events', { query }), placeholderData: keepPreviousData, enabled, refetchInterval: 60_000 });
+}
+
+export function useBilling(query: QueryParams<'get_teacher_billing'> = {}) {
+  return useQuery({ queryKey: tkeys.billing(query), queryFn: () => call('get_teacher_billing', { query }), placeholderData: keepPreviousData });
+}
+
+export function useStudentBilling(studentId: string) {
+  return useQuery({ queryKey: tkeys.studentBilling(studentId), queryFn: () => call('get_teacher_students_id_billing', { path: { id: studentId } }) });
+}
+
+export function usePayers() {
+  return useQuery({ queryKey: tkeys.payers, queryFn: () => call('get_teacher_payers') });
 }
 
 export function useBrief(studentId: string) {

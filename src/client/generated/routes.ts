@@ -84,6 +84,22 @@ export const routes = {
   delete_teacher_events_id: { method: 'DELETE', path: '/teacher/events/{id}', role: 'teacher' },
   put_teacher_events_id_attendance: { method: 'PUT', path: '/teacher/events/{id}/attendance', role: 'teacher' },
   get_teacher_students_id_brief: { method: 'GET', path: '/teacher/students/{id}/brief', role: 'teacher' },
+  get_teacher_billing: { method: 'GET', path: '/teacher/billing', role: 'teacher' },
+  get_teacher_students_id_billing: { method: 'GET', path: '/teacher/students/{id}/billing', role: 'teacher' },
+  put_teacher_students_id_plan: { method: 'PUT', path: '/teacher/students/{id}/plan', role: 'teacher' },
+  get_teacher_payers: { method: 'GET', path: '/teacher/payers', role: 'teacher' },
+  post_teacher_payers: { method: 'POST', path: '/teacher/payers', role: 'teacher' },
+  put_teacher_payers_id: { method: 'PUT', path: '/teacher/payers/{id}', role: 'teacher' },
+  post_teacher_payers_id_invite: { method: 'POST', path: '/teacher/payers/{id}/invite', role: 'teacher' },
+  post_teacher_payers_id_remind: { method: 'POST', path: '/teacher/payers/{id}/remind', role: 'teacher' },
+  post_teacher_charges: { method: 'POST', path: '/teacher/charges', role: 'teacher' },
+  put_teacher_charges_id: { method: 'PUT', path: '/teacher/charges/{id}', role: 'teacher' },
+  post_teacher_charges_id_void: { method: 'POST', path: '/teacher/charges/{id}/void', role: 'teacher' },
+  post_teacher_payments: { method: 'POST', path: '/teacher/payments', role: 'teacher' },
+  post_teacher_payments_id_void: { method: 'POST', path: '/teacher/payments/{id}/void', role: 'teacher' },
+  post_teacher_packages: { method: 'POST', path: '/teacher/packages', role: 'teacher' },
+  post_teacher_packages_id_close: { method: 'POST', path: '/teacher/packages/{id}/close', role: 'teacher' },
+  post_teacher_payment_claims_id_resolve: { method: 'POST', path: '/teacher/payment-claims/{id}/resolve', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;

@@ -1059,6 +1059,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_students_id_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_teacher_students_id_plan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_payers"];
+        put?: never;
+        post: operations["post_teacher_payers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_teacher_payers_id"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description One-time Telegram link for a parent. A new link cancels the old one. */
+        post: operations["post_teacher_payers_id_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers/{id}/remind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description One message with the amount due and «Я оплатил», at most one financial message a day; out of quiet hours. When it cannot be sent, returns the text to copy. */
+        post: operations["post_teacher_payers_id_remind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_charges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/charges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_teacher_charges_id"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/charges/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Money paid for it becomes advance. */
+        post: operations["post_teacher_charges_id_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_payments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payments/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Correction: the payment no longer counts; enter the right one again. */
+        post: operations["post_teacher_payments_id_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_packages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/packages/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_packages_id_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payment-claims/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_teacher_payment_claims_id_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1773,6 +2017,11 @@ export interface components {
             studentId: string;
             name: string;
             attendance?: components["schemas"]["Attendance"];
+            /**
+             * @description What the mark did: a charge, a lesson taken from a package, nothing, nothing because no package is left, or a missed lesson waiting for the teacher’s decision.
+             * @enum {string}
+             */
+            billing?: "charge" | "package" | "free" | "no_package" | "decide";
         };
         /** @description Weekly rule. Occurrences are created up to until, count or 26 weeks ahead (then topped up daily). */
         Repeat: {
@@ -1850,6 +2099,8 @@ export interface components {
                 /** Format: uuid */
                 studentId: string;
                 attendance: components["schemas"]["Attendance"];
+                /** @description Missed lesson with the «ask» rule: true charges it like a lesson (or takes it from the package), false makes it free. */
+                charge?: boolean;
             }[];
         };
         Removed: {
@@ -1881,6 +2132,427 @@ export interface components {
             practiceDays: number;
             /** @description The teacher’s private note. */
             note?: string;
+        };
+        /** @enum {string} */
+        Currency: "EUR" | "UAH" | "USD";
+        /**
+         * @description lesson — a charge for each lesson that took place; package — lessons are taken from a paid package; month — one charge per month.
+         * @enum {string}
+         */
+        PlanKind: "lesson" | "package" | "month";
+        /**
+         * @description What a missed lesson costs: nothing, like a lesson, or the teacher decides each time.
+         * @enum {string}
+         */
+        MissedPolicy: "free" | "charge" | "ask";
+        Payer: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "parent" | "student";
+            name: string;
+            /**
+             * Format: uuid
+             * @description kind student: the student who pays for themself.
+             */
+            studentId?: string;
+            /** @description Messages can be sent: the parent linked their Telegram, or the paying student is connected. */
+            linked: boolean;
+            paused: boolean;
+            /** @enum {string} */
+            locale: "ru" | "uk" | "en";
+            timezone: string;
+            studentIds: string[];
+        };
+        PayerInput: {
+            /** @enum {string} */
+            kind: "parent" | "student";
+            name: string;
+            /** Format: uuid */
+            studentId?: string;
+            /** @enum {string} */
+            locale?: "ru" | "uk" | "en";
+            timezone?: string;
+        };
+        PayerUpdate: {
+            name?: string;
+            /** @enum {string} */
+            locale?: "ru" | "uk" | "en";
+            timezone?: string;
+            /** @description Stops financial messages; history stays. */
+            paused?: boolean;
+        };
+        BillingPlan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            studentId: string;
+            /** Format: uuid */
+            payerId: string;
+            kind: components["schemas"]["PlanKind"];
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Per lesson, per package or per month.
+             */
+            priceMinor: number;
+            packageSize?: number;
+            /** @description 1–28: the monthly charge is made on this day. */
+            monthDay?: number;
+            /** @description Days to pay after the charge. */
+            dueDays: number;
+            missed: components["schemas"]["MissedPolicy"];
+            /** Format: date */
+            startsOn: string;
+        };
+        /** @description A new tariff applies to future charges only. */
+        PlanInput: {
+            /** Format: uuid */
+            payerId: string;
+            kind: components["schemas"]["PlanKind"];
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            priceMinor: number;
+            packageSize?: number;
+            monthDay?: number;
+            dueDays: number;
+            missed: components["schemas"]["MissedPolicy"];
+            /** Format: date */
+            startsOn: string;
+        };
+        /** @enum {string} */
+        ChargeStatus: "open" | "partial" | "paid" | "voided";
+        Charge: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            studentId: string;
+            /** Format: uuid */
+            payerId: string;
+            /** @enum {string} */
+            kind: "lesson" | "missed" | "month" | "package" | "opening" | "manual";
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            paidMinor: number;
+            title: string;
+            /** Format: uuid */
+            eventId?: string;
+            period?: string;
+            /** Format: uuid */
+            packageId?: string;
+            /** Format: date */
+            dueOn: string;
+            status: components["schemas"]["ChargeStatus"];
+            overdue: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        ChargeInput: {
+            /** Format: uuid */
+            studentId: string;
+            /**
+             * @description opening — a debt moved from earlier records, kept apart from this period’s income.
+             * @enum {string}
+             */
+            kind: "manual" | "opening";
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            title?: string;
+            /** Format: date */
+            dueOn: string;
+        };
+        /** @description Moves the due date. */
+        ChargeUpdate: {
+            /** Format: date */
+            dueOn: string;
+        };
+        VoidInput: {
+            reason: string;
+        };
+        Allocation: {
+            /** Format: uuid */
+            chargeId: string;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+        };
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            studentId: string;
+            /** Format: uuid */
+            payerId: string;
+            /** @enum {string} */
+            kind: "payment" | "refund";
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            /** Format: date */
+            paidOn: string;
+            /** @enum {string} */
+            method: "transfer" | "card" | "cash" | "other";
+            note: string;
+            /** Format: uuid */
+            claimId?: string;
+            allocations: components["schemas"]["Allocation"][];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+        };
+        PaymentInput: {
+            /** Format: uuid */
+            studentId: string;
+            /**
+             * @description refund gives back unused advance.
+             * @enum {string}
+             */
+            kind?: "payment" | "refund";
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            /** Format: date */
+            paidOn: string;
+            /** @enum {string} */
+            method: "transfer" | "card" | "cash" | "other";
+            note?: string;
+            /** @description Charges of the same payer and currency to pay, in this order; others oldest first. What is left stays as advance. */
+            chargeIds?: string[];
+        };
+        Package: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            studentId: string;
+            size: number;
+            used: number;
+            remaining: number;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            priceMinor: number;
+            /**
+             * @description pending until its charge is paid in full.
+             * @enum {string}
+             */
+            state: "pending" | "active" | "closed";
+            opening: boolean;
+            /** Format: date */
+            expiresOn?: string;
+            /** Format: date-time */
+            activatedAt?: string;
+            /** Format: uuid */
+            chargeId?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PackageInput: {
+            /** Format: uuid */
+            studentId: string;
+            size: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            priceMinor: number;
+            currency: components["schemas"]["Currency"];
+            /** Format: date */
+            expiresOn?: string;
+            /** @description Moved from earlier records: active at once, no charge. */
+            opening?: boolean;
+            /** @description Opening package: lessons already used. */
+            usedBefore?: number;
+        };
+        Claim: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            payerId: string;
+            payerName: string;
+            studentIds: string[];
+            studentNames: string[];
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            chargeIds: string[];
+            /** @enum {string} */
+            status: "pending" | "confirmed" | "rejected";
+            reason?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+        };
+        ClaimResolve: {
+            /** @enum {string} */
+            decision: "confirm" | "reject";
+            /** @description Required to reject; sent to the payer. */
+            reason?: string;
+            /**
+             * Format: int64
+             * @description Confirm: the amount received (default: the claimed amount).
+             */
+            amountMinor?: number;
+            /** Format: date */
+            paidOn?: string;
+            /** @enum {string} */
+            method?: "transfer" | "card" | "cash" | "other";
+        };
+        Balance: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            chargedMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            paidMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            dueMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            overdueMinor: number;
+            /**
+             * Format: int64
+             * @description Received and not used for any charge.
+             */
+            advanceMinor: number;
+            /** Format: date */
+            nextDueOn?: string;
+        };
+        Remindable: {
+            ok: boolean;
+            /** @enum {string} */
+            reason?: "no_payer" | "not_linked" | "paused" | "already_today" | "nothing_due";
+            /** @description The message, to copy when it cannot be sent. */
+            text?: string;
+        };
+        StudentBilling: {
+            /** Format: uuid */
+            studentId: string;
+            plan?: components["schemas"]["BillingPlan"];
+            payer?: components["schemas"]["Payer"];
+            balances: components["schemas"]["Balance"][];
+            charges: components["schemas"]["Charge"][];
+            payments: components["schemas"]["Payment"][];
+            packages: components["schemas"]["Package"][];
+            claims: components["schemas"]["Claim"][];
+            /** @description Lessons that took place with no package left: nothing was taken. */
+            unbilledLessons: number;
+            /** Format: date-time */
+            lastReminderAt?: string;
+            remind: components["schemas"]["Remindable"];
+        };
+        /** @description One row per student and currency (a student without charges has one row without currency). */
+        BillingRow: {
+            /** Format: uuid */
+            studentId: string;
+            name: string;
+            /** Format: uuid */
+            payerId?: string;
+            payerName?: string;
+            payerLinked: boolean;
+            plan?: components["schemas"]["BillingPlan"];
+            packageRemaining?: number;
+            unbilledLessons: number;
+            currency?: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            chargedMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            paidMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            dueMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            overdueMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            advanceMinor: number;
+            /** Format: date */
+            nextDueOn?: string;
+            /** Format: date-time */
+            lastReminderAt?: string;
+            claims: number;
+        };
+        CurrencyTotal: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Payments in the period, minus refunds.
+             */
+            receivedMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            dueMinor: number;
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            overdueMinor: number;
+            claims: number;
+        };
+        BillingSummary: {
+            totals: components["schemas"]["CurrencyTotal"][];
+            rows: components["schemas"]["BillingRow"][];
+            claims: components["schemas"]["Claim"][];
         };
     };
     responses: never;
@@ -4715,6 +5387,563 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_billing: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                currency?: components["schemas"]["Currency"];
+                groupId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingSummary"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentBilling"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_students_id_plan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingPlan"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_payers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payers: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayerInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_payers_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payers_id_invite: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payers_id_remind: {
+        parameters: {
+            query?: {
+                currency?: components["schemas"]["Currency"];
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Remindable"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_charges: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Charge"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_charges_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChargeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Charge"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_charges_id_void: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Charge"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payments: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payments_id_void: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_packages: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Package"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_packages_id_close: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Package"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payment_claims_id_resolve: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimResolve"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Claim"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

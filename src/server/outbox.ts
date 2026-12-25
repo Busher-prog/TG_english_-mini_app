@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS } from '@/domain/profile';
 import { tx, type Sql } from './db';
 import { TelegramError, type Bot } from './telegram/api';
 import { botLocale, texts } from './telegram/texts';
+import { claimForSending, formatMoney, payerSendTime, requestForSending } from './services/billing';
 
 /**
  * Notification queue (TECH_SPEC «Планировщик»). Events are written in the same transaction as the
@@ -31,7 +32,13 @@ export type OutboxEvent =
   /** To the student: the teacher accepted or returned the latest attempt. No comment text goes to Telegram. */
   | { kind: 'review'; assignmentId: string; decision: 'checked' | 'returned' }
   /** To the teacher: a student submitted an attempt. */
-  | { kind: 'submission'; assignmentId: string; submissionId: string };
+  | { kind: 'submission'; assignmentId: string; submissionId: string }
+  /** To a payer: what is due, with «Я оплатил». Amount and recipient are checked again when sending. */
+  | { kind: 'pay'; requestId: string }
+  /** To the teacher: a payer pressed «Я оплатил». */
+  | { kind: 'claim'; claimId: string }
+  /** To the payer: the teacher did not find the transfer (with the teacher's reason). */
+  | { kind: 'claim_rejected'; claimId: string };
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 2 * 60_000;
@@ -41,15 +48,15 @@ const REMINDER_STALE_MS = 6 * 3_600_000;
 
 export async function enqueue(
   sql: Sql,
-  to: { studentId: string } | { teacherId: string },
+  to: { studentId: string } | { teacherId: string } | { payerId: string },
   dedup: string,
   event: OutboxEvent,
   runAt: Date,
 ): Promise<void> {
   await sql.query(
-    `INSERT INTO learning.outbox(student_id, teacher_id, dedup, event, run_at) VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO learning.outbox(student_id, teacher_id, payer_id, dedup, event, run_at) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (dedup) DO NOTHING`,
-    ['studentId' in to ? to.studentId : null, 'teacherId' in to ? to.teacherId : null, dedup, event, runAt],
+    ['studentId' in to ? to.studentId : null, 'teacherId' in to ? to.teacherId : null, 'payerId' in to ? to.payerId : null, dedup, event, runAt],
   );
 }
 
@@ -64,6 +71,7 @@ interface Row {
   id: string;
   student_id: string | null;
   teacher_id: string | null;
+  payer_id: string | null;
   event: OutboxEvent;
   attempts: number;
   run_at: Date;
@@ -76,7 +84,7 @@ export async function deliverDue(pool: pg.Pool, bot: Bot | null, now: Date, appU
   if (!bot) return result;
   const rows = await tx(async (sql) => {
     const { rows } = await sql.query<Row>(
-      `SELECT id, student_id, teacher_id, event, attempts, run_at FROM learning.outbox
+      `SELECT id, student_id, teacher_id, payer_id, event, attempts, run_at FROM learning.outbox
         WHERE sent_at IS NULL AND run_at <= $1 AND attempts < $2 AND (leased_until IS NULL OR leased_until < $1)
         ORDER BY run_at, id LIMIT $3 FOR UPDATE SKIP LOCKED`,
       [now, MAX_ATTEMPTS, limit],
@@ -141,6 +149,9 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
   const e = row.event;
   if (e.kind === 'question') return composeQuestion(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'submission') return composeSubmission(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'pay') return composePay(pool, e, now);
+  if (e.kind === 'claim') return composeClaim(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'claim_rejected') return composeClaimRejected(pool, e, now);
 
   const { rows } = await pool.query<StudentInfo>(
     'SELECT telegram_id, active, archived_at, timezone, daily_limit, settings, profile FROM learning.students WHERE id = $1',
@@ -253,6 +264,41 @@ async function composeSubmission(pool: pg.Pool, teacherId: string | null, e: Ext
   const name = [r.profile.firstName, r.profile.lastName ? `${r.profile.lastName.slice(0, 1)}.` : ''].filter(Boolean).join(' ');
   const keyboard = appUrl.startsWith('https://') ? [[{ text: t.reviewButton, url: `${appUrl}/teacher/assignments?review=${e.assignmentId}` }]] : [];
   return { send: { chat_id: r.telegram_id, text: t.submitted(name, r.title), reply_markup: { inline_keyboard: keyboard } } };
+}
+
+/**
+ * A financial message to a payer (TEACHER_SPEC §8): only to a linked private chat, never to a child
+ * whose payer is a parent, at most one a day, out of quiet hours, and only if money is still due.
+ */
+async function composePay(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'pay' }>, now: Date): Promise<Plan> {
+  const r = await requestForSending(pool, e.requestId);
+  if ('skip' in r) return r;
+  const at = payerSendTime(now, r.timezone);
+  if (at > now) return { later: at };
+  const t = texts(botLocale(r.locale));
+  return { send: { chat_id: r.chatId, text: r.text, reply_markup: { inline_keyboard: [[{ text: t.paidButton, callback_data: `pc:${e.requestId}` }]] } } };
+}
+
+async function composeClaim(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'claim' }>, appUrl: string): Promise<Plan> {
+  const c = await claimForSending(pool, e.claimId);
+  if (!c || c.teacher_id !== teacherId) return { skip: 'claim gone' };
+  if (c.status !== 'pending') return { skip: 'already resolved' };
+  const { rows } = await pool.query<{ telegram_id: string | null; bot_locale: string }>('SELECT telegram_id, bot_locale FROM learning.teachers WHERE id = $1', [teacherId]);
+  const teacher = rows[0];
+  if (!teacher?.telegram_id) return { skip: 'teacher not linked' };
+  const t = texts(botLocale(teacher.bot_locale));
+  const names = c.students.map((s) => s.profile.firstName).join(', ');
+  const keyboard = appUrl.startsWith('https://') ? [[{ text: t.claimButton, url: `${appUrl}/teacher/payments` }]] : [];
+  return { send: { chat_id: teacher.telegram_id, text: t.claimToTeacher(c.payer_name, formatMoney(Number(c.amount_minor), c.currency), names), reply_markup: { inline_keyboard: keyboard } } };
+}
+
+async function composeClaimRejected(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'claim_rejected' }>, now: Date): Promise<Plan> {
+  const c = await claimForSending(pool, e.claimId);
+  if (!c || c.status !== 'rejected') return { skip: 'claim changed' };
+  if (!c.payer_chat) return { skip: 'not linked' };
+  const at = payerSendTime(now, c.payer_tz);
+  if (at > now) return { later: at };
+  return { send: { chat_id: c.payer_chat, text: texts(botLocale(c.payer_locale)).claimRejected(c.reason ?? '') } };
 }
 
 /** Cards a student could practise now: due reviews plus new words within the daily limit. */

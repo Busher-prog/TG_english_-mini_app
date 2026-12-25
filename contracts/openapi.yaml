@@ -2668,6 +2668,435 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /teacher/billing:
+    get:
+      operationId: get_teacher_billing
+      tags:
+      - teacher
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema: &id008
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema: *id008
+      - name: currency
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Currency'
+      - name: groupId
+        in: query
+        required: false
+        schema: &id012
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingSummary'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/billing:
+    get:
+      operationId: get_teacher_students_id_billing
+      tags:
+      - teacher
+      parameters:
+      - &id009
+        name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentBilling'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/students/{id}/plan:
+    put:
+      operationId: put_teacher_students_id_plan
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - &id010
+        name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingPlan'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanInput'
+  /teacher/payers:
+    get:
+      operationId: get_teacher_payers
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_payers
+      tags:
+      - teacher
+      parameters:
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayerInput'
+  /teacher/payers/{id}:
+    put:
+      operationId: put_teacher_payers_id
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayerUpdate'
+  /teacher/payers/{id}/invite:
+    post:
+      operationId: post_teacher_payers_id_invite
+      description: One-time Telegram link for a parent. A new link cancels the old one.
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/payers/{id}/remind:
+    post:
+      operationId: post_teacher_payers_id_remind
+      description: One message with the amount due and «Я оплатил», at most one financial message a day; out of quiet hours. When it cannot be sent, returns the text to copy.
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - name: currency
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Currency'
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Remindable'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/charges:
+    post:
+      operationId: post_teacher_charges
+      tags:
+      - teacher
+      parameters:
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Charge'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargeInput'
+  /teacher/charges/{id}:
+    put:
+      operationId: put_teacher_charges_id
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Charge'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargeUpdate'
+  /teacher/charges/{id}/void:
+    post:
+      operationId: post_teacher_charges_id_void
+      description: Money paid for it becomes advance.
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Charge'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoidInput'
+  /teacher/payments:
+    post:
+      operationId: post_teacher_payments
+      tags:
+      - teacher
+      parameters:
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentInput'
+  /teacher/payments/{id}/void:
+    post:
+      operationId: post_teacher_payments_id_void
+      description: 'Correction: the payment no longer counts; enter the right one again.'
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoidInput'
+  /teacher/packages:
+    post:
+      operationId: post_teacher_packages
+      tags:
+      - teacher
+      parameters:
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageInput'
+  /teacher/packages/{id}/close:
+    post:
+      operationId: post_teacher_packages_id_close
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Package'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/payment-claims/{id}/resolve:
+    post:
+      operationId: post_teacher_payment_claims_id_resolve
+      tags:
+      - teacher
+      parameters:
+      - *id009
+      - *id010
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimResolve'
 components:
   schemas:
     Error:
@@ -3161,10 +3590,10 @@ components:
           type: integer
         draft:
           $ref: '#/components/schemas/Draft'
-        publishedAt: &id008
+        publishedAt: &id011
           type: string
           format: date-time
-        updatedAt: *id008
+        updatedAt: *id011
       required:
       - id
       - version
@@ -3452,8 +3881,8 @@ components:
           type: integer
         bestScore:
           type: integer
-        assignedAt: *id008
-        openedAt: *id008
+        assignedAt: *id011
+        openedAt: *id011
       required:
       - id
       - studentId
@@ -4309,7 +4738,7 @@ components:
           type: string
           format: date-time
           description: Hidden from students and no message until then.
-        dueAt: *id008
+        dueAt: *id011
         studentIds:
           type: array
           items: *id001
@@ -4337,7 +4766,7 @@ components:
         fileIds:
           type: array
           items: *id001
-        dueAt: *id008
+        dueAt: *id011
       required:
       - title
       - fileIds
@@ -4353,8 +4782,8 @@ components:
           $ref: '#/components/schemas/AssignmentStatus'
         overdue:
           type: boolean
-        openedAt: *id008
-        submittedAt: *id008
+        openedAt: *id011
+        submittedAt: *id011
         attempts:
           type: integer
         practiced:
@@ -4393,15 +4822,15 @@ components:
         lessonId: *id001
         lessonTitle:
           type: string
-        opensAt: *id008
-        dueAt: *id008
+        opensAt: *id011
+        dueAt: *id011
         groupIds:
           type: array
           items: *id001
         template:
           type: boolean
-        createdAt: *id008
-        revokedAt: *id008
+        createdAt: *id011
+        revokedAt: *id011
         students:
           type: array
           items:
@@ -4442,6 +4871,15 @@ components:
           type: string
         attendance:
           $ref: '#/components/schemas/Attendance'
+        billing:
+          type: string
+          enum:
+          - charge
+          - package
+          - free
+          - no_package
+          - decide
+          description: 'What the mark did: a charge, a lesson taken from a package, nothing, nothing because no package is left, or a missed lesson waiting for the teacher’s decision.'
       required:
       - studentId
       - name
@@ -4582,6 +5020,9 @@ components:
               studentId: *id005
               attendance:
                 $ref: '#/components/schemas/Attendance'
+              charge:
+                type: boolean
+                description: 'Missed lesson with the «ask» rule: true charges it like a lesson (or takes it from the package), false makes it free.'
             required:
             - studentId
             - attendance
@@ -4656,6 +5097,626 @@ components:
       - words
       - questions
       - practiceDays
+    Currency:
+      type: string
+      enum:
+      - EUR
+      - UAH
+      - USD
+    PlanKind:
+      type: string
+      enum:
+      - lesson
+      - package
+      - month
+      description: lesson — a charge for each lesson that took place; package — lessons are taken from a paid package; month — one charge per month.
+    MissedPolicy:
+      type: string
+      enum:
+      - free
+      - charge
+      - ask
+      description: 'What a missed lesson costs: nothing, like a lesson, or the teacher decides each time.'
+    Payer:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        kind:
+          type: string
+          enum:
+          - parent
+          - student
+        name: &id013
+          type: string
+        studentId:
+          type: string
+          format: uuid
+          description: 'kind student: the student who pays for themself.'
+        linked:
+          type: boolean
+          description: 'Messages can be sent: the parent linked their Telegram, or the paying student is connected.'
+        paused: &id016
+          type: boolean
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        timezone: *id013
+        studentIds:
+          type: array
+          items: *id012
+      required:
+      - id
+      - kind
+      - name
+      - linked
+      - paused
+      - locale
+      - timezone
+      - studentIds
+    PayerInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - parent
+          - student
+        name: *id013
+        studentId: *id012
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        timezone: *id013
+      required:
+      - kind
+      - name
+    PayerUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: *id013
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        timezone: *id013
+        paused:
+          type: boolean
+          description: Stops financial messages; history stays.
+      required: []
+    BillingPlan:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        studentId: *id012
+        payerId: *id012
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        priceMinor:
+          type: integer
+          format: int64
+          description: Per lesson, per package or per month.
+        packageSize: &id014
+          type: integer
+        monthDay:
+          type: integer
+          description: '1–28: the monthly charge is made on this day.'
+        dueDays:
+          type: integer
+          description: Days to pay after the charge.
+        missed:
+          $ref: '#/components/schemas/MissedPolicy'
+        startsOn: *id008
+      required:
+      - id
+      - studentId
+      - payerId
+      - kind
+      - currency
+      - priceMinor
+      - dueDays
+      - missed
+      - startsOn
+    PlanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        payerId: *id012
+        kind:
+          $ref: '#/components/schemas/PlanKind'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        priceMinor: &id015
+          type: integer
+          format: int64
+          description: Whole minor units (cents, kopiykas).
+        packageSize: *id014
+        monthDay: *id014
+        dueDays: *id014
+        missed:
+          $ref: '#/components/schemas/MissedPolicy'
+        startsOn: *id008
+      required:
+      - payerId
+      - kind
+      - currency
+      - priceMinor
+      - dueDays
+      - missed
+      - startsOn
+      description: A new tariff applies to future charges only.
+    ChargeStatus:
+      type: string
+      enum:
+      - open
+      - partial
+      - paid
+      - voided
+    Charge:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        studentId: *id012
+        payerId: *id012
+        kind:
+          type: string
+          enum:
+          - lesson
+          - missed
+          - month
+          - package
+          - opening
+          - manual
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amountMinor: *id015
+        paidMinor: *id015
+        title: *id013
+        eventId: *id012
+        period: *id013
+        packageId: *id012
+        dueOn: *id008
+        status:
+          $ref: '#/components/schemas/ChargeStatus'
+        overdue: *id016
+        createdAt: &id017
+          type: string
+          format: date-time
+        createdBy: *id013
+        voidedAt: *id017
+        voidReason: *id013
+      required:
+      - id
+      - studentId
+      - payerId
+      - kind
+      - currency
+      - amountMinor
+      - paidMinor
+      - title
+      - dueOn
+      - status
+      - overdue
+      - createdAt
+      - createdBy
+    ChargeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id012
+        kind:
+          type: string
+          enum:
+          - manual
+          - opening
+          description: opening — a debt moved from earlier records, kept apart from this period’s income.
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amountMinor: *id015
+        title: *id013
+        dueOn: *id008
+      required:
+      - studentId
+      - kind
+      - currency
+      - amountMinor
+      - dueOn
+    ChargeUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        dueOn: *id008
+      required:
+      - dueOn
+      description: Moves the due date.
+    VoidInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: *id013
+      required:
+      - reason
+    Allocation:
+      type: object
+      additionalProperties: false
+      properties:
+        chargeId: *id012
+        amountMinor: *id015
+      required:
+      - chargeId
+      - amountMinor
+    Payment:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        studentId: *id012
+        payerId: *id012
+        kind:
+          type: string
+          enum:
+          - payment
+          - refund
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amountMinor: *id015
+        paidOn: *id008
+        method:
+          type: string
+          enum:
+          - transfer
+          - card
+          - cash
+          - other
+        note: *id013
+        claimId: *id012
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Allocation'
+        createdAt: *id017
+        createdBy: *id013
+        voidedAt: *id017
+        voidReason: *id013
+      required:
+      - id
+      - studentId
+      - payerId
+      - kind
+      - currency
+      - amountMinor
+      - paidOn
+      - method
+      - note
+      - allocations
+      - createdAt
+      - createdBy
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id012
+        kind:
+          type: string
+          enum:
+          - payment
+          - refund
+          description: refund gives back unused advance.
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amountMinor: *id015
+        paidOn: *id008
+        method:
+          type: string
+          enum:
+          - transfer
+          - card
+          - cash
+          - other
+        note: *id013
+        chargeIds:
+          type: array
+          items: *id012
+          description: Charges of the same payer and currency to pay, in this order; others oldest first. What is left stays as advance.
+      required:
+      - studentId
+      - currency
+      - amountMinor
+      - paidOn
+      - method
+    Package:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        studentId: *id012
+        size: *id014
+        used: *id014
+        remaining: *id014
+        currency:
+          $ref: '#/components/schemas/Currency'
+        priceMinor: *id015
+        state:
+          type: string
+          enum:
+          - pending
+          - active
+          - closed
+          description: pending until its charge is paid in full.
+        opening: *id016
+        expiresOn: *id008
+        activatedAt: *id017
+        chargeId: *id012
+        createdAt: *id017
+      required:
+      - id
+      - studentId
+      - size
+      - used
+      - remaining
+      - currency
+      - priceMinor
+      - state
+      - opening
+      - createdAt
+    PackageInput:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id012
+        size: *id014
+        priceMinor: *id015
+        currency:
+          $ref: '#/components/schemas/Currency'
+        expiresOn: *id008
+        opening:
+          type: boolean
+          description: 'Moved from earlier records: active at once, no charge.'
+        usedBefore:
+          type: integer
+          description: 'Opening package: lessons already used.'
+      required:
+      - studentId
+      - size
+      - priceMinor
+      - currency
+    Claim:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id012
+        payerId: *id012
+        payerName: *id013
+        studentIds:
+          type: array
+          items: *id012
+        studentNames:
+          type: array
+          items: *id013
+        currency:
+          $ref: '#/components/schemas/Currency'
+        amountMinor: *id015
+        chargeIds:
+          type: array
+          items: *id012
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - rejected
+        reason: *id013
+        createdAt: *id017
+        resolvedAt: *id017
+      required:
+      - id
+      - payerId
+      - payerName
+      - studentIds
+      - studentNames
+      - currency
+      - amountMinor
+      - chargeIds
+      - status
+      - createdAt
+    ClaimResolve:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum:
+          - confirm
+          - reject
+        reason:
+          type: string
+          description: Required to reject; sent to the payer.
+        amountMinor:
+          type: integer
+          format: int64
+          description: 'Confirm: the amount received (default: the claimed amount).'
+        paidOn: *id008
+        method:
+          type: string
+          enum:
+          - transfer
+          - card
+          - cash
+          - other
+      required:
+      - decision
+    Balance:
+      type: object
+      additionalProperties: false
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        chargedMinor: *id015
+        paidMinor: *id015
+        dueMinor: *id015
+        overdueMinor: *id015
+        advanceMinor:
+          type: integer
+          format: int64
+          description: Received and not used for any charge.
+        nextDueOn: *id008
+      required:
+      - currency
+      - chargedMinor
+      - paidMinor
+      - dueMinor
+      - overdueMinor
+      - advanceMinor
+    Remindable:
+      type: object
+      additionalProperties: false
+      properties:
+        ok: *id016
+        reason:
+          type: string
+          enum:
+          - no_payer
+          - not_linked
+          - paused
+          - already_today
+          - nothing_due
+        text:
+          type: string
+          description: The message, to copy when it cannot be sent.
+      required:
+      - ok
+    StudentBilling:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id012
+        plan:
+          $ref: '#/components/schemas/BillingPlan'
+        payer:
+          $ref: '#/components/schemas/Payer'
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/Balance'
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Charge'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Package'
+        claims:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+        unbilledLessons:
+          type: integer
+          description: 'Lessons that took place with no package left: nothing was taken.'
+        lastReminderAt: *id017
+        remind:
+          $ref: '#/components/schemas/Remindable'
+      required:
+      - studentId
+      - balances
+      - charges
+      - payments
+      - packages
+      - claims
+      - unbilledLessons
+      - remind
+    BillingRow:
+      type: object
+      additionalProperties: false
+      properties:
+        studentId: *id012
+        name: *id013
+        payerId: *id012
+        payerName: *id013
+        payerLinked: *id016
+        plan:
+          $ref: '#/components/schemas/BillingPlan'
+        packageRemaining: *id014
+        unbilledLessons: *id014
+        currency:
+          $ref: '#/components/schemas/Currency'
+        chargedMinor: *id015
+        paidMinor: *id015
+        dueMinor: *id015
+        overdueMinor: *id015
+        advanceMinor: *id015
+        nextDueOn: *id008
+        lastReminderAt: *id017
+        claims: *id014
+      required:
+      - studentId
+      - name
+      - payerLinked
+      - unbilledLessons
+      - chargedMinor
+      - paidMinor
+      - dueMinor
+      - overdueMinor
+      - advanceMinor
+      - claims
+      description: One row per student and currency (a student without charges has one row without currency).
+    CurrencyTotal:
+      type: object
+      additionalProperties: false
+      properties:
+        currency:
+          $ref: '#/components/schemas/Currency'
+        receivedMinor:
+          type: integer
+          format: int64
+          description: Payments in the period, minus refunds.
+        dueMinor: *id015
+        overdueMinor: *id015
+        claims: *id014
+      required:
+      - currency
+      - receivedMinor
+      - dueMinor
+      - overdueMinor
+      - claims
+    BillingSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        totals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyTotal'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingRow'
+        claims:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+      required:
+      - totals
+      - rows
+      - claims
   securitySchemes:
     Bearer:
       type: http

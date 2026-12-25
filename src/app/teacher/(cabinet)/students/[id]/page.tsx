@@ -8,6 +8,7 @@ import { useBrief, useGroups, useNotes, useStudent, useTeacherThreads, useTeache
 import type { Invite, Student } from '@/client/types';
 import { BriefTab } from '@/components/cabinet/brief';
 import { CardsTab } from '@/components/cabinet/cards-tab';
+import { StudentBillingTab } from '@/components/cabinet/student-billing';
 import { StudentAssignmentsTab, StudentLessonsTab } from '@/components/cabinet/student-tabs';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { ProfileForm } from '@/components/cabinet/profile-form';
@@ -27,7 +28,7 @@ const TABS: { id: Tab; stage?: string; soon?: CabinetKey }[] = [
   { id: 'words' },
   { id: 'lessons' },
   { id: 'assignments' },
-  { id: 'payments', stage: 'T6', soon: 'soon.payments' },
+  { id: 'payments' },
   { id: 'messages' },
   { id: 'notes' },
 ];
@@ -99,6 +100,7 @@ export default function StudentPage() {
       {tab === 'words' && <CardsTab studentId={s.id} />}
       {tab === 'lessons' && <StudentLessonsTab studentId={s.id} />}
       {tab === 'assignments' && <StudentAssignmentsTab studentId={s.id} name={name} />}
+      {tab === 'payments' && <StudentBillingTab studentId={s.id} name={name} />}
       {tab === 'notes' && <NotesTab id={s.id} />}
       {tab === 'messages' && <MessagesTab id={s.id} />}
       {current.soon && (
