@@ -1643,6 +1643,7 @@ export interface operations {
     get_words: {
         parameters: {
             query?: {
+                deckId?: string;
                 offset?: number;
                 limit?: number;
                 q?: string;

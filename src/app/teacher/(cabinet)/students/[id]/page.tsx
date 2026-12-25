@@ -6,6 +6,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { useEffect, useState } from 'react';
 import { useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Invite, Student } from '@/client/types';
+import { CardsTab } from '@/components/cabinet/cards-tab';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { ProfileForm } from '@/components/cabinet/profile-form';
 import { BASE } from '@/components/cabinet/shell';
@@ -20,7 +21,7 @@ import { cn } from '@/lib/utils';
 type Tab = 'overview' | 'words' | 'lessons' | 'assignments' | 'payments' | 'messages' | 'notes';
 const TABS: { id: Tab; stage?: string; soon?: CabinetKey }[] = [
   { id: 'overview' },
-  { id: 'words', stage: 'T3', soon: 'soon.words' },
+  { id: 'words' },
   { id: 'lessons', stage: 'T4', soon: 'soon.lessons' },
   { id: 'assignments', stage: 'T4', soon: 'soon.assignments' },
   { id: 'payments', stage: 'T6', soon: 'soon.payments' },
@@ -80,6 +81,7 @@ export default function StudentPage() {
       </div>
 
       {tab === 'overview' && <OverviewTab key={s.id} student={s} />}
+      {tab === 'words' && <CardsTab studentId={s.id} />}
       {tab === 'notes' && <NotesTab id={s.id} />}
       {tab === 'messages' && <MessagesTab id={s.id} />}
       {current.soon && (

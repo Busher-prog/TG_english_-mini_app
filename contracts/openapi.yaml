@@ -108,6 +108,12 @@ paths:
       tags:
       - student
       parameters:
+      - name: deckId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: offset
         in: query
         required: false

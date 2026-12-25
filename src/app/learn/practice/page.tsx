@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { useApp } from '@/components/student/app-provider';
+import { DeckList } from '@/components/student/deck-list';
 import { PageHeader, SectionTitle } from '@/components/student/page-header';
 import { useToast } from '@/components/student/toast';
 import { getDirection, setDirection, useLaunchPractice, type Direction } from '@/components/student/use-launch';
@@ -56,6 +57,8 @@ export default function PracticePage() {
         }
         className="mb-0"
       />
+
+      <DeckList />
 
       <section>
         <SectionTitle>{t('practice.modes')}</SectionTitle>

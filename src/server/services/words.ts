@@ -3,6 +3,7 @@ import { normalize } from '@/domain/normalization';
 import { isDifficult, statusOf, type Rating } from '@/domain/srs';
 import type { Sql } from '../db';
 import { fail } from '../errors';
+import { deckWordIds } from './practice';
 import { UUID } from './students';
 
 /**
@@ -67,6 +68,8 @@ export interface WordQuery {
   lessonId?: string;
   topic?: string;
   sort?: string;
+  /** Only the words of one sending of a set (StudentDeck id). */
+  deckId?: string;
 }
 
 export function filterWords(list: WordRow[], query: WordQuery): WordRow[] {
@@ -96,7 +99,12 @@ export function filterWords(list: WordRow[], query: WordQuery): WordRow[] {
 export async function listWords(sql: Sql, studentId: string, query: WordQuery): Promise<Word[]> {
   const limit = Math.min(Math.max(query.limit ?? 30, 1), 100);
   const offset = Math.max(query.offset ?? 0, 0);
-  return filterWords(await wordRows(sql, studentId), query)
+  let rows = await wordRows(sql, studentId);
+  if (query.deckId) {
+    const ids = new Set(await deckWordIds(sql, studentId, query.deckId));
+    rows = rows.filter((w) => ids.has(w.id));
+  }
+  return filterWords(rows, query)
     .slice(offset, offset + limit)
     .map(toWord);
 }

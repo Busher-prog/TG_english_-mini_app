@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useApp } from '@/components/student/app-provider';
+import { DeckList } from '@/components/student/deck-list';
 import { SectionTitle } from '@/components/student/page-header';
 import { ErrorState } from '@/components/student/states';
 import { useLaunchPractice } from '@/components/student/use-launch';
@@ -72,6 +73,8 @@ export default function HomePage() {
           )}
         </LumiHeroCard>
       </motion.section>
+
+      <DeckList limit={3} />
 
       <section>
         <SectionTitle>{t('home.quick')}</SectionTitle>
