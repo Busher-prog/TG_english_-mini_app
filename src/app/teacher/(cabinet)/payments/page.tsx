@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { downloadExport, useBilling, useGroups, useReminderRules } from '@/client/teacher-hooks';
 import type { BillingRow, Claim, Currency, CurrencyTotal } from '@/client/types';
-import { CURRENCIES, ClaimDialog, PackageDialog, PaymentDialog, RemindButton } from '@/components/cabinet/billing-dialogs';
+import { CURRENCIES, ClaimDialog, PackageDialog, PaymentDialog } from '@/components/cabinet/billing-dialogs';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { HideMoneyToggle, Money, useMoney } from '@/components/cabinet/money';
 import { BASE } from '@/components/cabinet/shell';
@@ -311,7 +311,13 @@ export default function PaymentsPage() {
                             {t('pkg.addShort')}
                           </Button>
                         )}
-                        {r.dueMinor > 0 && <RemindButton payerId={r.payerId} currency={r.currency} remind={undefined} size="icon" />}
+                        {r.dueMinor > 0 && (
+                          <Button asChild size="sm" variant="ghost" data-testid="row-remind">
+                            <Link href={`${BASE}/messages/new?kind=payment&student=${r.studentId}`}>
+                              <BellRing className="size-4" /> <span className="max-xl:sr-only">{t('fin.remindNow')}</span>
+                            </Link>
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
