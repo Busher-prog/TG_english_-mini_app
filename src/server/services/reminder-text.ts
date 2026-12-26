@@ -58,7 +58,8 @@ export const PLACEHOLDERS = ['name', 'balance', 'currency', 'dueDate', 'period']
  * What is due, per child: children are named separately and currencies are never added up. With the
  * teacher's template the amount is the payer's total in this one currency.
  */
-export function paymentText(locale: Locale, due: DueCharge[], currency: Currency, template?: string): string {
+/** perChild: under a custom text, one line per child when the payer pays for several (amounts stay apart). */
+export function paymentText(locale: Locale, due: DueCharge[], currency: Currency, template?: string, perChild = false): string {
   const t = texts(botLocale(locale));
   const byChild = new Map<string, { name: string; sum: number; dueOn: string }>();
   for (const c of due) {
@@ -78,7 +79,9 @@ export function paymentText(locale: Locale, due: DueCharge[], currency: Currency
       dueDate: first ? dmy(first) : '',
       period: months.join(', '),
     };
-    return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (all, k: string) => (k in vars ? vars[k as keyof typeof vars] : all)).slice(0, 3500);
+    const body = template.replace(/\{\{\s*(\w+)\s*\}\}/g, (all, k: string) => (k in vars ? vars[k as keyof typeof vars] : all));
+    const lines = perChild && byChild.size > 1 ? `\n\n${[...byChild.values()].map((x) => t.payLine(x.name, formatMoney(x.sum, currency), dmy(x.dueOn))).join('\n')}` : '';
+    return (body + lines).slice(0, 3500);
   }
   const lines = [...byChild.values()].map((x) => t.payLine(x.name, formatMoney(x.sum, currency), x.dueOn));
   return `${t.payGreeting}\n${lines.join('\n')}\n${t.payAsk}`;

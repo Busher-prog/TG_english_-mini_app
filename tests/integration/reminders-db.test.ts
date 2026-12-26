@@ -55,7 +55,7 @@ describe.skipIf(!DB_URL)('Reminders and import on PostgreSQL', () => {
   const student = async (name: string) => (await run((sql) => students.createStudent(sql, A.id, profile(name), at(D0)))).id;
   const parent = async (name: string, tg: number) => {
     const p = await run((sql) => billing.createPayer(sql, A.id, { kind: 'parent', name, locale: 'ru', timezone: TZ }, at(D0)));
-    await pool.query('UPDATE learning.payers SET telegram_id = $2 WHERE id = $1', [p.id, tg]);
+    await pool.query('UPDATE learning.payers SET telegram_id = $2, confirmed_at = now() WHERE id = $1', [p.id, tg]);
     return p.id;
   };
   const plan = (now: Date) => run((sql) => reminders.planPaymentReminders(sql, now));
