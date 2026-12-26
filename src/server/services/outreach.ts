@@ -276,6 +276,8 @@ export async function targets(sql: Sql, teacherId: string, spec: MessageSpec, no
         if (!due.length) continue;
         anyDue = true;
         const text = paymentText(p.locale, due, cur, spec.body, true);
+        // The message covers everything this payer owes, so it names every child in it.
+        for (const c of due) if (!names.includes(c.profile.firstName)) names.push(c.profile.firstName);
         const key = `pay:${p.id}:${cur}`;
         if (problem) out.push(skip(key, 'payer', p.name, names, problem, { ...base, text }));
         else if (!first || (await messagedToday(sql, p.id, p.timezone, now))) out.push(skip(key, 'payer', p.name, names, 'already_today', { ...base, text }));
