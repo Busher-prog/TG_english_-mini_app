@@ -1,6 +1,9 @@
 import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as cards from './services/cards';
+import { exportCsv } from './services/exports';
+import * as imports from './services/imports';
+import * as reminders from './services/reminders';
 import * as billing from './services/billing';
 import * as decks from './services/decks';
 import * as events from './services/events';
@@ -97,7 +100,16 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_files: (c) => files.createUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.body as never, c.now),
   post_files_id_complete: (c) => files.completeUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id),
   get_files_id: (c) => files.fileUrl(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id, c.now),
-  get_teacher_billing: (c) => billing.billingSummary(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, currency: c.query.currency, groupId: c.query.groupId }, c.now),
+  get_teacher_billing: async (c) =>
+    reminders.withReminders(c.sql, c.teacherId, await billing.billingSummary(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, currency: c.query.currency, groupId: c.query.groupId }, c.now), c.now),
+  get_teacher_reminders_rules: (c) => reminders.getRules(c.sql, c.teacherId),
+  put_teacher_reminders_rules: (c) => reminders.putRules(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_reminders_preview: (c) => reminders.preview(c.sql, c.teacherId, c.body as never, num(c.query.days), c.now),
+  get_teacher_reminders_log: (c) => reminders.reminderLog(c.sql, c.teacherId, num(c.query.limit)),
+  post_teacher_reminders_test: (c) => reminders.testReminder(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_imports_preview: (c) => imports.previewImport(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_imports_id_commit: (c) => imports.commitImport(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_exports_kind: (c) => exportCsv(c.sql, c.teacherId, c.path.kind, c.now),
   get_teacher_students_id_billing: (c) => billing.studentBilling(c.sql, c.teacherId, c.path.id, c.now),
   put_teacher_students_id_plan: (c) => billing.setPlan(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   get_teacher_payers: (c) => billing.listPayers(c.sql, c.teacherId),

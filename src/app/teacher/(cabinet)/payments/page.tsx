@@ -1,20 +1,21 @@
 'use client';
 
-import { Wallet } from 'lucide-react';
+import { BellRing, Download, FileUp, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useBilling, useGroups } from '@/client/teacher-hooks';
+import { downloadExport, useBilling, useGroups } from '@/client/teacher-hooks';
 import type { BillingRow, Claim, Currency } from '@/client/types';
 import { CURRENCIES, ClaimDialog, PackageDialog, PaymentDialog, RemindButton } from '@/components/cabinet/billing-dialogs';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { HideMoneyToggle, Money, useMoney } from '@/components/cabinet/money';
 import { BASE } from '@/components/cabinet/shell';
-import { CabinetFailed, useFormat } from '@/components/cabinet/ui';
+import { CabinetFailed, useErrorText, useFormat } from '@/components/cabinet/ui';
+import { useToast } from '@/components/student/toast';
 import { Empty, Loading, PageTitle, Panel, Select, TextInput, td, th } from '@/components/teacher/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
-type Status = 'all' | 'due' | 'overdue' | 'claims' | 'advance';
+type Status = 'all' | 'due' | 'overdue' | 'claims' | 'advance' | 'escalated';
 const firstOfMonth = () => {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), 1).toLocaleDateString('sv-SE');
@@ -26,6 +27,9 @@ export default function PaymentsPage() {
   const fmt = useFormat();
   const money = useMoney();
   const groups = useGroups();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const exportCsv = (kind: 'students' | 'progress' | 'payments') => void downloadExport(kind).catch((e: unknown) => toast(errorText(e), 'error'));
   const [from, setFrom] = useState(firstOfMonth);
   const [to, setTo] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [currency, setCurrency] = useState<Currency | ''>('');
@@ -37,12 +41,42 @@ export default function PaymentsPage() {
   const [claim, setClaim] = useState<Claim | null>(null);
 
   const rows = (billing.data?.rows ?? []).filter((r) =>
-    status === 'due' ? r.dueMinor > 0 : status === 'overdue' ? r.overdueMinor > 0 : status === 'claims' ? r.claims > 0 : status === 'advance' ? r.advanceMinor > 0 : true,
+    status === 'due' ? r.dueMinor > 0 : status === 'overdue' ? r.overdueMinor > 0 : status === 'claims' ? r.claims > 0 : status === 'advance' ? r.advanceMinor > 0 : status === 'escalated' ? Boolean(r.escalated) : true,
   );
 
   return (
     <>
-      <PageTitle title={t('nav.payments')} subtitle={t('bill.subtitle')} actions={<HideMoneyToggle />} />
+      <PageTitle
+        title={t('nav.payments')}
+        subtitle={t('bill.subtitle')}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href={`${BASE}/payments/reminders`} data-testid="to-reminders">
+                <BellRing className="size-4" /> {t('rem.title')}
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`${BASE}/payments/import`} data-testid="to-import">
+                <FileUp className="size-4" /> {t('imp.short')}
+              </Link>
+            </Button>
+            <details className="relative">
+              <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm font-semibold hover:bg-muted" data-testid="export">
+                <Download className="size-4" /> {t('exp.button')}
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 w-48 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl">
+                {(['students', 'progress', 'payments'] as const).map((k) => (
+                  <button key={k} type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => exportCsv(k)} data-testid={`export-${k}`}>
+                    {t(`exp.${k}` as CabinetKey)}
+                  </button>
+                ))}
+              </div>
+            </details>
+            <HideMoneyToggle />
+          </div>
+        }
+      />
 
       {billing.isPending ? (
         <Loading rows={4} height="h-16" />
@@ -119,7 +153,7 @@ export default function PaymentsPage() {
               </Select>
             )}
             <Select value={status} onChange={(e) => setStatus(e.target.value as Status)} className="w-auto" aria-label={t('bill.col.status')} data-testid="bill-status">
-              {(['all', 'due', 'overdue', 'claims', 'advance'] as Status[]).map((s) => (
+              {(['all', 'due', 'overdue', 'claims', 'advance', 'escalated'] as Status[]).map((s) => (
                 <option key={s} value={s}>
                   {t(`bill.filter.${s}` as CabinetKey)}
                 </option>
@@ -183,9 +217,17 @@ export default function PaymentsPage() {
                         </span>
                         {r.advanceMinor > 0 && <span className="block text-xs text-success">{t('bill.advance', { amount: money(r.advanceMinor, r.currency) })}</span>}
                         {r.claims > 0 && <Badge variant="warning">{t('bill.claimShort')}</Badge>}
+                        {r.escalated && (
+                          <Badge variant="danger" data-testid="escalated">
+                            {t('bill.escalated')}
+                          </Badge>
+                        )}
                       </td>
                       <td className={td}>{r.nextDueOn ? fmt.date(r.nextDueOn) : '—'}</td>
-                      <td className={`${td} text-xs text-muted-foreground`}>{r.lastReminderAt ? fmt.dateTime(r.lastReminderAt) : '—'}</td>
+                      <td className={`${td} text-xs text-muted-foreground`}>
+                        {r.lastReminderAt ? fmt.dateTime(r.lastReminderAt) : '—'}
+                        {r.nextReminderOn && <span className="block text-foreground">{t('bill.nextReminder', { date: fmt.date(r.nextReminderOn) })}</span>}
+                      </td>
                       <td className={`${td} text-right whitespace-nowrap`}>
                         <Button size="sm" variant="ghost" onClick={() => setPay(r)} data-testid="row-pay">
                           {t('pay.short')}

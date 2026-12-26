@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertCircle, BadgeCheck, CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
+import { AlertCircle, BadgeCheck, BellRing, CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useBilling, useEvents, useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
 import type { BillingRow } from '@/client/types';
@@ -64,6 +64,7 @@ export default function OverviewPage() {
   const billing = useBilling();
   const money = useMoney();
   const overdueStudents = new Set((billing.data?.rows ?? []).filter((r) => r.overdueMinor > 0).map((r) => r.studentId)).size;
+  const escalated = new Set((billing.data?.rows ?? []).filter((r) => r.escalated).map((r) => r.studentId)).size;
   const todayPlanned = (today.data ?? []).filter((e) => e.status !== 'cancelled');
 
   if (students.isPending) return <Loading rows={5} height="h-16" />;
@@ -102,9 +103,10 @@ export default function OverviewPage() {
           {t('overview.money')}
           <HideMoneyToggle />
         </h3>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <QueueItem icon={BadgeCheck} tone="warning" label={t('overview.claims')} hint={t('overview.claimsHint')} value={billing.data?.claims.length ?? 0} href={`${BASE}/payments`} />
           <QueueItem icon={AlertCircle} tone="warning" label={t('overview.overdue')} hint={t('overview.overdueHint')} value={overdueStudents} href={`${BASE}/payments`} />
+          <QueueItem icon={BellRing} tone="warning" label={t('overview.escalated')} hint={t('overview.escalatedHint')} value={escalated} href={`${BASE}/payments`} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LATER.map((q) => (

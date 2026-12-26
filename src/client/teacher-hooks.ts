@@ -25,6 +25,9 @@ export const tkeys = {
   billing: (q: QueryParams<'get_teacher_billing'>) => ['t', 'billing', q] as const,
   studentBilling: (id: string) => ['t', 'student-billing', id] as const,
   payers: ['t', 'payers'] as const,
+  reminderRules: ['t', 'reminder-rules'] as const,
+  reminderLog: ['t', 'reminder-log'] as const,
+  reminderPreview: (rules: unknown) => ['t', 'reminder-preview', rules] as const,
   telegram: ['t', 'telegram'] as const,
   decks: (q: string) => ['t', 'decks', q] as const,
   deck: (id: string) => ['t', 'deck', id] as const,
@@ -93,6 +96,36 @@ export function useStudentBilling(studentId: string) {
 
 export function usePayers() {
   return useQuery({ queryKey: tkeys.payers, queryFn: () => call('get_teacher_payers') });
+}
+
+export function useReminderRules() {
+  return useQuery({ queryKey: tkeys.reminderRules, queryFn: () => call('get_teacher_reminders_rules') });
+}
+
+export function useReminderLog() {
+  return useQuery({ queryKey: tkeys.reminderLog, queryFn: () => call('get_teacher_reminders_log', { query: { limit: 100 } }) });
+}
+
+/** The next sends with the rules as they are in the form (not saved yet). */
+export function useReminderPreview(rules: CallArgs<'post_teacher_reminders_preview'>['body'] | null) {
+  return useQuery({
+    queryKey: tkeys.reminderPreview(rules),
+    queryFn: () => call('post_teacher_reminders_preview', { body: rules!, query: { days: 21 } }),
+    enabled: rules !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** CSV exports come as JSON {filename, csv}; the browser saves them as a file. */
+export async function downloadExport(kind: 'students' | 'progress' | 'payments') {
+  const r = await call('get_teacher_exports_kind', { path: { kind } });
+  const url = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = r.filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function useBrief(studentId: string) {

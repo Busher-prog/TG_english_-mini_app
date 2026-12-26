@@ -365,10 +365,12 @@ export function ClaimDialog({ claim, onClose }: { claim: Claim | null; onClose: 
   const [paidOn, setPaidOn] = useState(today());
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  const [nextDue, setNextDue] = useState('');
   const done = () => {
     setValue('');
     setRejecting(false);
     setReason('');
+    setNextDue('');
     onClose();
   };
   if (!claim) return <Dialog open={false} />;
@@ -379,7 +381,7 @@ export function ClaimDialog({ claim, onClose }: { claim: Claim | null; onClose: 
   };
   const reject = () => {
     if (!reason.trim()) return toast(t('void.reasonRequired'), 'error');
-    resolve.mutate({ path: { id: claim.id }, body: { decision: 'reject', reason: reason.trim() } }, { onSuccess: () => (toast(t('claim.rejected')), done()), onError: (e) => toast(errorText(e), 'error') });
+    resolve.mutate({ path: { id: claim.id }, body: { decision: 'reject', reason: reason.trim(), ...(nextDue ? { dueOn: nextDue } : {}) } }, { onSuccess: () => (toast(t('claim.rejected')), done()), onError: (e) => toast(errorText(e), 'error') });
   };
   return (
     <Dialog open onOpenChange={(o) => !o && done()}>
@@ -409,6 +411,9 @@ export function ClaimDialog({ claim, onClose }: { claim: Claim | null; onClose: 
             <>
               <Field label={t('claim.reason')} htmlFor="claim-reason" hint={t('claim.reasonHint')}>
                 <TextInput id="claim-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+              </Field>
+              <Field label={t('claim.nextDue')} htmlFor="claim-next" hint={t('claim.nextDueHint')}>
+                <TextInput id="claim-next" type="date" value={nextDue} min={today()} onChange={(e) => setNextDue(e.target.value)} />
               </Field>
               <Actions onCancel={() => setRejecting(false)} onSave={reject} pending={resolve.isPending} label={t('claim.reject')} />
             </>
