@@ -22,6 +22,7 @@ import type {
   Remindable,
   StudentBilling,
 } from '@/client/types';
+import { isAdult } from '@/domain/recipients';
 import { addDays, inQuietHours, isValidTimeZone, localDate, localTime, zonedInstant } from '@/domain/time';
 import type { Sql } from '../db';
 import { fail } from '../errors';
@@ -85,17 +86,32 @@ export interface PayerRow {
   timezone: string;
   paused_at: Date | null;
   student_ids: string[];
+  confirmed_at: Date | null;
+  invite_expires_at: Date | null;
+  /** kind = 'student': the paying student's birth date and zone, for the age rule. */
+  student_birth: string | null;
+  student_tz: string | null;
 }
 
 const PAYER = `
   SELECT p.id, p.teacher_id, p.kind, p.name, p.student_id, p.telegram_id, s.telegram_id AS student_telegram_id, p.locale, p.timezone, p.paused_at,
+         p.confirmed_at, s.profile->>'birthDate' AS student_birth, s.timezone AS student_tz,
+         (SELECT max(l.expires_at) FROM learning.payer_links l WHERE l.payer_id = p.id AND l.used_at IS NULL) AS invite_expires_at,
          COALESCE((SELECT array_agg(DISTINCT x.sid) FROM (
              SELECT b.student_id AS sid FROM learning.billing_plans b WHERE b.payer_id = p.id AND b.replaced_at IS NULL
+             UNION SELECT r.id FROM learning.students r WHERE r.report_parent_id = p.id
              UNION SELECT p.student_id WHERE p.student_id IS NOT NULL) x WHERE x.sid IS NOT NULL), '{}') AS student_ids
     FROM learning.payers p LEFT JOIN learning.students s ON s.id = p.student_id`;
 
-/** The Telegram chat for financial messages: the parent's own, or the paying student's. */
-export const chatOf = (p: PayerRow) => (p.kind === 'parent' ? p.telegram_id : p.student_telegram_id);
+/** A student under 18 (by the birth date, on their own date) never gets money messages, even as their own payer. */
+export const minorSelfPayer = (p: PayerRow, now = new Date()) => p.kind === 'student' && isAdult(p.student_birth, localDate(now, p.student_tz ?? p.timezone)) === false;
+
+/**
+ * The Telegram chat for financial messages: the parent's own once the teacher confirmed it, or the
+ * paying student's (adults and unknown ages only).
+ */
+export const chatOf = (p: PayerRow, now = new Date()) =>
+  p.kind === 'parent' ? (p.confirmed_at ? p.telegram_id : null) : minorSelfPayer(p, now) ? null : p.student_telegram_id;
 
 function toPayer(r: PayerRow): Payer {
   return {
@@ -104,6 +120,8 @@ function toPayer(r: PayerRow): Payer {
     name: r.name,
     ...(r.student_id ? { studentId: r.student_id } : {}),
     linked: chatOf(r) !== null,
+    pending: r.kind === 'parent' && r.telegram_id !== null && r.confirmed_at === null,
+    ...(r.invite_expires_at ? { inviteExpiresAt: r.invite_expires_at.toISOString() } : {}),
     paused: r.paused_at !== null,
     locale: r.locale,
     timezone: r.timezone,
@@ -178,6 +196,29 @@ export async function invitePayer(sql: Sql, teacherId: string, id: unknown, bot:
   await sql.query('DELETE FROM learning.payer_links WHERE payer_id = $1 AND used_at IS NULL', [p.id]);
   await sql.query('INSERT INTO learning.payer_links(token_hash, payer_id, expires_at) VALUES ($1, $2, $3)', [hashToken(token), p.id, expiresAt]);
   return { url: `https://t.me/${bot}?start=${PAYER_LINK_PREFIX}${token}`, expiresAt: expiresAt.toISOString() };
+}
+
+/** The parent opened the link: the teacher confirms that it is the right person, or rejects the account. */
+export async function confirmPayer(sql: Sql, teacherId: string, id: unknown, body: { decision?: unknown } | undefined, now: Date): Promise<Payer> {
+  const p = await payerRow(sql, teacherId, id, true);
+  if (body?.decision !== 'confirm' && body?.decision !== 'reject') throw fail(422, 'VALIDATION', 'decision is confirm or reject');
+  if (p.kind !== 'parent' || !p.telegram_id || p.confirmed_at) throw fail(409, 'NOT_PENDING', 'Nothing to confirm');
+  if (body.decision === 'confirm') {
+    await sql.query('UPDATE learning.payers SET confirmed_at = $2 WHERE id = $1', [p.id, now]);
+    await enqueue(sql, { payerId: p.id }, `parent_confirmed/${p.id}/${now.getTime()}`, { kind: 'parent_confirmed', payerId: p.id }, now);
+  } else {
+    await sql.query('UPDATE learning.payers SET telegram_id = NULL, confirmed_at = NULL WHERE id = $1', [p.id]);
+  }
+  return toPayer(await payerRow(sql, teacherId, p.id));
+}
+
+/** «Отключить»: the parent's Telegram is forgotten; nothing goes to them until a new link is opened and confirmed. */
+export async function disconnectPayer(sql: Sql, teacherId: string, id: unknown): Promise<Payer> {
+  const p = await payerRow(sql, teacherId, id, true);
+  if (p.kind !== 'parent') throw fail(409, 'NOT_PARENT', 'A paying student uses their own Lumi connection');
+  await sql.query('UPDATE learning.payers SET telegram_id = NULL, confirmed_at = NULL WHERE id = $1', [p.id]);
+  await sql.query('DELETE FROM learning.payer_links WHERE payer_id = $1 AND used_at IS NULL', [p.id]);
+  return toPayer(await payerRow(sql, teacherId, p.id));
 }
 
 // --- Tariffs -----------------------------------------------------------------------------------
@@ -1009,7 +1050,8 @@ async function remindable(sql: Sql, teacherId: string, payerId: string, currency
   const text = due.length ? paymentText(p.locale, due, currency, rules.templates[p.locale]) : undefined;
   const base = text ? { text } : {};
   if (!due.length) return { ok: false, reason: 'nothing_due' };
-  if (!chatOf(p)) return { ok: false, reason: 'not_linked', ...base };
+  if (minorSelfPayer(p, now)) return { ok: false, reason: 'minor_self_payer', ...base };
+  if (!chatOf(p, now)) return { ok: false, reason: 'not_linked', ...base };
   if (p.paused_at) return { ok: false, reason: 'paused', ...base };
   if (await messagedToday(sql, p.id, p.timezone, now)) return { ok: false, reason: 'already_today', ...base };
   return { ok: true, ...base };
@@ -1020,7 +1062,8 @@ export async function messagedToday(sql: Sql, payerId: string, timezone: string,
   const today = localDate(now, timezone);
   const { rows } = await sql.query<{ at: Date; sent_at: Date | null }>(
     `SELECT run_at AS at, sent_at FROM learning.outbox
-      WHERE payer_id = $1 AND (skipped IS NULL OR skipped LIKE 'unknown%') AND (sent_at IS NULL OR sent_at > $2) ORDER BY run_at DESC LIMIT 5`,
+      WHERE payer_id = $1 AND event->>'kind' IN ('pay', 'claim_rejected') AND (skipped IS NULL OR skipped LIKE 'unknown%') AND (sent_at IS NULL OR sent_at > $2)
+      ORDER BY run_at DESC LIMIT 5`,
     [payerId, new Date(now.getTime() - 2 * 86_400_000)],
   );
   return rows.some((r) => (!r.sent_at && localDate(r.at, timezone) <= today) || (r.sent_at && localDate(r.sent_at, timezone) === today));
@@ -1134,9 +1177,11 @@ export async function payerLink(sql: Sql, token: string, lock: boolean) {
   return rows[0];
 }
 
+/** The parent pressed «Подключить»: the account waits for the teacher's confirmation, who is told about it. */
 export async function bindPayer(sql: Sql, token: string, telegramId: number, now: Date): Promise<void> {
   const link = (await payerLink(sql, token, true))!;
-  await sql.query('UPDATE learning.payers SET telegram_id = $2 WHERE id = $1', [link.payer_id, telegramId]);
+  const { rows } = await sql.query<{ teacher_id: string }>('UPDATE learning.payers SET telegram_id = $2, confirmed_at = NULL WHERE id = $1 RETURNING teacher_id', [link.payer_id, telegramId]);
+  await enqueue(sql, { teacherId: rows[0]!.teacher_id }, `parent_linked/${link.payer_id}/${now.getTime()}`, { kind: 'parent_linked', payerId: link.payer_id }, now);
   await sql.query('UPDATE learning.payer_links SET used_at = $2 WHERE token_hash = $1', [hashToken(token), now]);
   await sql.query('DELETE FROM learning.payer_links WHERE payer_id = $1 AND used_at IS NULL', [link.payer_id]);
 }

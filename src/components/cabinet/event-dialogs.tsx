@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, Check, FileText, Repeat as RepeatIcon, Trash2, Users, X } from 'lucide-react';
+import { CalendarClock, Check, FileText, Repeat as RepeatIcon, Trash2, Users, Video, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -79,6 +79,7 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
   const [until, setUntil] = useState('');
   const [count, setCount] = useState(10);
   const [note, setNote] = useState('');
+  const [meeting, setMeeting] = useState('');
 
   const save = () => {
     if (!studentIds.length && !groupId) return toast(t('event.needStudents'), 'error');
@@ -93,6 +94,7 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
           ...(groupId ? { groupId } : {}),
           ...(title.trim() ? { title: title.trim() } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
+          ...(meeting.trim() ? { meetingUrl: meeting.trim() } : {}),
           ...(repeat !== 'none'
             ? {
                 repeat: {
@@ -191,6 +193,9 @@ function NewEventForm({ start, onDone }: { start: Date; onDone: () => void }) {
       )}
       <Field label={t('event.title')} htmlFor="event-title" hint={t('event.titleHint')}>
         <TextInput id="event-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label={t('event.meeting')} hint={t('event.meetingHint')} htmlFor="event-meeting">
+        <TextInput id="event-meeting" type="url" inputMode="url" placeholder="https://" value={meeting} maxLength={500} onChange={(e) => setMeeting(e.target.value)} data-testid="event-meeting" />
       </Field>
       <Field label={t('event.note')} htmlFor="event-note">
         <TextArea id="event-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} className="min-h-16" />
@@ -291,6 +296,7 @@ export function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDon
         )}
         <EventStatusBadge event={e} />
         {e.note && <p className="rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap">{e.note}</p>}
+        <MeetingLink key={e.meetingUrl ?? ''} event={e} />
       </div>
 
       <div>
@@ -399,6 +405,51 @@ export function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDon
         </div>
       )}
     </div>
+  );
+}
+
+/** The online lesson link: shown as a link, changed in place. Only https addresses are kept. */
+function MeetingLink({ event: e }: { event: CalendarEvent }) {
+  const { t } = useCabinet();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const update = useTeacherWrite('put_teacher_events_id');
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(e.meetingUrl ?? '');
+  const save = () =>
+    update.mutate(
+      { path: { id: e.id }, body: { startsAt: e.startsAt, durationMin: e.durationMin, meetingUrl: value.trim() } },
+      { onSuccess: () => setEditing(false), onError: (x) => toast(errorText(x), 'error') },
+    );
+  if (editing)
+    return (
+      <form
+        className="flex gap-2"
+        onSubmit={(x) => {
+          x.preventDefault();
+          save();
+        }}
+      >
+        <TextInput type="url" inputMode="url" placeholder="https://" value={value} maxLength={500} onChange={(x) => setValue(x.target.value)} aria-label={t('event.meeting')} data-testid="event-meeting-edit" autoFocus />
+        <Button type="submit" size="sm" disabled={update.isPending}>
+          {t('common.save')}
+        </Button>
+      </form>
+    );
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="event-meeting-link">
+      <Video className="size-4 text-muted-foreground" />
+      {e.meetingUrl ? (
+        <a href={e.meetingUrl} target="_blank" rel="noopener noreferrer" className="max-w-[260px] truncate text-primary hover:underline">
+          {e.meetingUrl.replace(/^https:\/\//, '')}
+        </a>
+      ) : (
+        <span className="text-muted-foreground">{t('event.noMeeting')}</span>
+      )}
+      <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => setEditing(true)}>
+        {t(e.meetingUrl ? 'common.edit' : 'event.addMeeting')}
+      </button>
+    </p>
   );
 }
 

@@ -5,8 +5,10 @@ import { DEFAULT_SETTINGS } from '@/domain/profile';
 import { tx, type Sql } from './db';
 import { TelegramError, type Bot } from './telegram/api';
 import { botLocale, texts } from './telegram/texts';
-import { claimForSending, formatMoney, payerSendTime } from './services/billing';
+import { chatOf, claimForSending, formatMoney, payerRow, payerSendTime } from './services/billing';
 import { overdueForSending, requestForSending } from './services/reminders';
+import { loadAutomation, reportForSending } from './services/automation';
+import type { MonthMetrics } from '@/client/types';
 
 /**
  * Notification queue (TECH_SPEC «Планировщик»). Events are written in the same transaction as the
@@ -43,7 +45,24 @@ export type OutboxEvent =
   /** To the teacher: a test of the payer's message, to their own chat. */
   | { kind: 'test'; text: string }
   /** To the payer: the teacher did not find the transfer (with the teacher's reason). */
-  | { kind: 'claim_rejected'; claimId: string };
+  | { kind: 'claim_rejected'; claimId: string }
+  /** To the teacher: a parent opened their link and waits for confirmation. */
+  | { kind: 'parent_linked'; payerId: string }
+  /** To the parent: the teacher confirmed their Telegram. */
+  | { kind: 'parent_confirmed'; payerId: string }
+  /**
+   * A message from «Создать напоминание». To a student: only a notice, the text is in the app chat
+   * (threadId). To a parent: the text itself. skipped rows carry neither.
+   */
+  | { kind: 'note'; scheduleId: string; threadId?: string; text?: string; payment?: boolean }
+  /** To the student: a lesson starts soon (with the meeting link). */
+  | { kind: 'lesson_soon'; eventId: string; startsAt: string }
+  /** To the student: the due time passed and nothing was handed in (once). */
+  | { kind: 'work_overdue'; assignmentId: string }
+  /** To the student: no practice for some days (once per pause). */
+  | { kind: 'nudge'; days: number }
+  /** To the report recipient: last month's figures. */
+  | { kind: 'report'; studentId: string; month: string };
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 2 * 60_000;
@@ -164,6 +183,10 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
   if (e.kind === 'test') return composeTest(pool, row.teacher_id, e);
   if (e.kind === 'claim') return composeClaim(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'claim_rejected') return composeClaimRejected(pool, e, now);
+  if (e.kind === 'parent_linked') return composeParentLinked(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'parent_confirmed') return composeToParent(pool, row.payer_id, now, (t) => t.parentConfirmed);
+  if (e.kind === 'note' && row.payer_id) return e.text ? composeToParent(pool, row.payer_id, now, () => e.text!) : { skip: 'empty' };
+  if (e.kind === 'report') return composeReport(pool, row, e, now, appUrl);
 
   const { rows } = await pool.query<StudentInfo>(
     'SELECT telegram_id, active, archived_at, timezone, daily_limit, settings, profile FROM learning.students WHERE id = $1',
@@ -211,6 +234,53 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
     const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
     if (end > now) return { later: end };
     return { send: { chat_id: s.telegram_id, text: t.lessonPublished, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/lessons/${e.lessonId}`) } } };
+  }
+
+  if (e.kind === 'work' || e.kind === 'due') {
+    // Teachers can turn these off in «Уведомления и автоматизация» (on by default, as before).
+    const a = await loadAutomation(pool, await teacherOf(pool, row.student_id!));
+    if (!(e.kind === 'work' ? a.homeworkNew : a.homeworkDue).enabled) return { skip: 'turned off' };
+  }
+
+  if (e.kind === 'note') {
+    if (!e.threadId) return { skip: 'empty' };
+    const thread = await pool.query('SELECT 1 FROM learning.threads WHERE id = $1 AND student_id = $2', [e.threadId, row.student_id]);
+    if (!thread.rowCount) return { skip: 'thread deleted' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    return { send: { chat_id: s.telegram_id, text: t.teacherNote, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/questions/${e.threadId}`) } } };
+  }
+
+  if (e.kind === 'lesson_soon') {
+    const { rows: ev } = await pool.query<{ starts_at: Date; status: string; meeting_url: string | null }>(
+      'SELECT e.starts_at, e.status, e.meeting_url FROM learning.events e JOIN learning.event_attendees x ON x.event_id = e.id AND x.student_id = $2 WHERE e.id = $1',
+      [e.eventId, row.student_id],
+    );
+    const l = ev[0];
+    if (!l || l.status !== 'scheduled' || l.starts_at.toISOString() !== e.startsAt || l.starts_at <= now) return { skip: 'lesson changed' };
+    if (!(await loadAutomation(pool, await teacherOf(pool, row.student_id!))).lessonReminder.enabled) return { skip: 'turned off' };
+    // A lesson reminder that would wait for the end of quiet hours is late: it is dropped.
+    if (quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd) > now) return { skip: 'quiet hours' };
+    const d = localDate(l.starts_at, s.timezone);
+    const when = `${d.slice(8, 10)}.${d.slice(5, 7)} ${localTimeOf(l.starts_at, s.timezone)}`;
+    const keyboard = [...(l.meeting_url?.startsWith('https://') ? [[{ text: t.lessonJoin, url: l.meeting_url }]] : []), ...webAppButton(t.open, appUrl, '/learn/home')];
+    return { send: { chat_id: s.telegram_id, text: t.lessonSoon(when), reply_markup: { inline_keyboard: keyboard } } };
+  }
+
+  if (e.kind === 'work_overdue') {
+    const { rows: found } = await pool.query<{ state: string; revoked_at: Date | null }>('SELECT state, revoked_at FROM learning.assignments WHERE id = $1 AND student_id = $2', [e.assignmentId, row.student_id]);
+    const a = found[0];
+    if (!a || a.revoked_at || !['todo', 'returned'].includes(a.state)) return { skip: 'done' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    return { send: { chat_id: s.telegram_id, text: t.workOverdue, reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, `/learn/homework/${e.assignmentId}`) } } };
+  }
+
+  if (e.kind === 'nudge') {
+    if (!settings.reminder) return { skip: 'reminders off' };
+    const end = quietHoursEnd(now, s.timezone, settings.quietStart, settings.quietEnd);
+    if (end > now) return { later: end };
+    return { send: { chat_id: s.telegram_id, text: t.noPractice(e.days), reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, '/learn/home') } } };
   }
 
   if (e.kind === 'work' || e.kind === 'due' || e.kind === 'review') {
@@ -289,6 +359,80 @@ async function composePay(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'pay' }
   if (at > now) return { later: at };
   const t = texts(botLocale(r.locale));
   return { send: { chat_id: r.chatId, text: r.text, reply_markup: { inline_keyboard: r.button ? [[{ text: t.paidButton, callback_data: `pc:${e.requestId}` }]] : [] } } };
+}
+
+async function teacherOf(pool: pg.Pool, studentId: string): Promise<string> {
+  const { rows } = await pool.query<{ teacher_id: string }>('SELECT teacher_id FROM learning.students WHERE id = $1', [studentId]);
+  return rows[0]?.teacher_id ?? '';
+}
+
+const localTimeOf = (at: Date, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+
+async function composeParentLinked(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'parent_linked' }>, appUrl: string): Promise<Plan> {
+  if (!teacherId) return { skip: 'no teacher' };
+  let p;
+  try {
+    p = await payerRow(pool, teacherId, e.payerId);
+  } catch {
+    return { skip: 'payer gone' };
+  }
+  if (!p.telegram_id || p.confirmed_at) return { skip: 'already decided' };
+  const to = await teacherChat(pool, teacherId);
+  if (!to) return { skip: 'teacher not linked' };
+  const keyboard = appUrl.startsWith('https://') ? [[{ text: to.t.cabinetButton, url: p.student_ids[0] ? `${appUrl}/teacher/students/${p.student_ids[0]}` : `${appUrl}/teacher/payments` }]] : [];
+  return { send: { chat_id: to.chat, text: to.t.parentLinked(p.name), reply_markup: { inline_keyboard: keyboard } } };
+}
+
+/** To a parent's own chat: confirmed by the teacher, not paused, out of the teacher's quiet window. */
+async function composeToParent(pool: pg.Pool, payerId: string | null, now: Date, text: (t: ReturnType<typeof texts>) => string): Promise<Plan> {
+  const { rows } = await pool.query<{ teacher_id: string }>('SELECT teacher_id FROM learning.payers WHERE id = $1', [payerId]);
+  if (!rows[0]) return { skip: 'payer gone' };
+  const p = await payerRow(pool, rows[0].teacher_id, payerId);
+  if (p.kind !== 'parent') return { skip: 'not a parent' };
+  const chat = chatOf(p, now);
+  if (!chat) return { skip: p.telegram_id ? 'not confirmed' : 'not linked' };
+  if (p.paused_at) return { skip: 'paused' };
+  const at = payerSendTime(now, p.timezone);
+  if (at > now) return { later: at };
+  return { send: { chat_id: chat, text: text(texts(botLocale(p.locale))) } };
+}
+
+function reportText(t: ReturnType<typeof texts>, name: string, cur: MonthMetrics, prev: MonthMetrics, comment: string): string {
+  const vs = (k: keyof MonthMetrics) => {
+    const a = cur[k];
+    const b = prev[k];
+    return typeof a === 'number' && typeof b === 'number' ? t.reportVs(a - b) : '';
+  };
+  const lines: string[] = [];
+  if (cur.lessonsHeld !== undefined && cur.lessonsAttended !== undefined) lines.push(t.reportLessons(cur.lessonsAttended, cur.lessonsHeld));
+  if (cur.homeworkAssigned !== undefined && cur.homeworkDone !== undefined) lines.push(t.reportHomework(cur.homeworkDone, cur.homeworkAssigned));
+  if (cur.wordsNew !== undefined) lines.push(t.reportWordsNew(cur.wordsNew) + vs('wordsNew'));
+  if (cur.wordsLearned !== undefined) lines.push(t.reportWordsLearned(cur.wordsLearned) + vs('wordsLearned'));
+  if (cur.wordsToReview !== undefined) lines.push(t.reportWordsReview(cur.wordsToReview));
+  if (cur.practiceDays !== undefined) lines.push(t.reportPractice(cur.practiceDays) + vs('practiceDays'));
+  if (cur.bestStreak !== undefined && cur.bestStreak > 0) lines.push(t.reportStreak(cur.bestStreak));
+  const month = `${cur.month.slice(5, 7)}.${cur.month.slice(0, 4)}`;
+  return [t.reportTitle(name, month), '', ...(lines.length ? lines : [t.reportNoData]), ...(comment ? ['', t.reportComment, comment.slice(0, 1000)] : [])].join('\n');
+}
+
+/** The monthly report: the age rule is checked again on the day of sending. No private notes go in it. */
+async function composeReport(pool: pg.Pool, row: Row, e: Extract<OutboxEvent, { kind: 'report' }>, now: Date, appUrl: string): Promise<Plan> {
+  const r = await reportForSending(pool, e.studentId, e.month, now);
+  if (!r) return { skip: 'report gone' };
+  if (!r.to.ok) return { skip: r.to.reason ?? 'no recipient' };
+  if (r.to.to === 'parent') {
+    if (!r.parent || r.parent.id !== row.payer_id) return { skip: 'recipient changed' };
+    const at = payerSendTime(now, r.parent.timezone);
+    if (at > now) return { later: at };
+    return { send: { chat_id: r.parent.telegram_id, text: reportText(texts(botLocale(r.parent.locale)), r.name, r.current, r.previous, r.comment) } };
+  }
+  if (row.student_id !== e.studentId || !r.student.telegram_id) return { skip: 'recipient changed' };
+  const { rows } = await pool.query<{ settings: Partial<Settings> }>('SELECT settings FROM learning.students WHERE id = $1', [e.studentId]);
+  const settings = { ...DEFAULT_SETTINGS, ...rows[0]?.settings };
+  const end = quietHoursEnd(now, r.student.timezone, settings.quietStart, settings.quietEnd);
+  if (end > now) return { later: end };
+  const t = texts(botLocale(settings.ui ?? r.student.profile.ui));
+  return { send: { chat_id: r.student.telegram_id, text: reportText(t, r.name, r.current, r.previous, r.comment), reply_markup: { inline_keyboard: webAppButton(t.open, appUrl, '/learn/progress') } } };
 }
 
 async function teacherChat(pool: pg.Pool, teacherId: string | null) {

@@ -137,13 +137,19 @@ describe.skipIf(!DB_URL)('Billing on PostgreSQL', () => {
     const ask = await run((sql) => handleUpdate(sql, { update_id: 2, message: { message_id: 2, from: { id: parentTg }, chat: { id: parentTg, type: 'private' }, text: `/start ${token}` } }, NOW, 'https://x.test'));
     const cb = (ask[0]!.params.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard[0]![0]!.callback_data;
     await run((sql) => handleUpdate(sql, { update_id: 3, callback_query: { id: 'q1', from: { id: parentTg }, data: cb, message: { message_id: 3, chat: { id: parentTg, type: 'private' } } } }, NOW, 'https://x.test'));
+    // Nothing goes to the parent until the teacher confirms the account.
+    expect((await summary(olia)).payer).toMatchObject({ linked: false });
+    expect((await run((sql) => billing.listPayers(sql, A.id))).find((p) => p.id === parent.id)).toMatchObject({ pending: true, linked: false });
+    expect(await run((sql) => billing.remind(sql, A.id, parent.id, 'EUR', NOW))).toMatchObject({ ok: false, reason: 'not_linked' });
+    await run((sql) => billing.confirmPayer(sql, A.id, parent.id, { decision: 'confirm' }, NOW));
     expect((await summary(olia)).payer).toMatchObject({ linked: true });
 
     // «Напомнить»: queued once; a second the same day is refused.
     expect(await run((sql) => billing.remind(sql, A.id, parent.id, 'EUR', NOW))).toMatchObject({ ok: true });
     expect(await run((sql) => billing.remind(sql, A.id, parent.id, 'EUR', NOW))).toMatchObject({ ok: false, reason: 'already_today' });
     await deliverDue(pool, bot, NOW, 'https://x.test');
-    const msg = sent.find((m) => m.method === 'sendMessage')!;
+    expect(sent.some((m) => m.method === 'sendMessage' && String(m.params.text).includes('підтвердив'))).toBe(true);
+    const msg = sent.find((m) => m.method === 'sendMessage' && String(m.params.text).includes('EUR'))!;
     expect(msg.params.chat_id).toBe(String(parentTg));
     expect(String(msg.params.text)).toContain('Olia: залишилося внести 60 EUR');
     const paid = (msg.params.reply_markup as { inline_keyboard: { callback_data: string }[][] }).inline_keyboard[0]![0]!.callback_data;

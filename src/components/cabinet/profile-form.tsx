@@ -37,14 +37,16 @@ export function ProfileForm({ initial, submitLabel, busy, onSubmit, onDirty }: {
       onSubmit={(e) => {
         e.preventDefault();
         const n = Number(age);
-        const { age: _a, lastName: _l, ...rest } = p;
+        const { age: _a, lastName: _l, birthDate: _b, ...rest } = p;
         void _a;
         void _l;
+        void _b;
         onSubmit({
           ...rest,
           firstName: p.firstName.trim(),
           ...(p.lastName?.trim() ? { lastName: p.lastName.trim() } : {}),
           ...(age.trim() && Number.isInteger(n) ? { age: n } : {}),
+          ...(p.birthDate ? { birthDate: p.birthDate } : {}),
         });
       }}
     >
@@ -93,6 +95,9 @@ export function ProfileForm({ initial, submitLabel, busy, onSubmit, onDirty }: {
             onDirty?.(true);
           }}
         />
+      </Field>
+      <Field label={t('form.birthDate')} hint={t('form.birthDateHint')} htmlFor="pf-birth">
+        <TextInput id="pf-birth" type="date" max={new Date().toISOString().slice(0, 10)} value={p.birthDate ?? ''} onChange={(e) => set('birthDate', e.target.value || undefined)} data-testid="profile-birth" />
       </Field>
       <Field label={t('form.dailyLimit')} htmlFor="pf-limit">
         <TextInput id="pf-limit" type="number" min={1} max={100} required value={p.dailyLimit} onChange={(e) => set('dailyLimit', Number(e.target.value))} />

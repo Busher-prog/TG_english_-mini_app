@@ -1,20 +1,6 @@
 'use client';
 
-import {
-  CalendarDays,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageSquare,
-  Plus,
-  Search,
-  Settings,
-  Users,
-  Wallet,
-  Library,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { BellPlus, CalendarDays, LayoutDashboard, Library, LogOut, Menu, MessageSquare, Plus, Search, Settings, Users, Wallet, X, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -270,6 +256,13 @@ function PrimaryAction({ path }: { path: string }) {
       <Link href={`${BASE}/calendar?new=1`} className={cls} data-testid="primary-action">
         <Plus className="size-4" />
         <span className="max-sm:sr-only">{t('cal.new')}</span>
+      </Link>
+    );
+  if (starts(path, '/messages'))
+    return (
+      <Link href={`${BASE}/messages/new`} className={cls} data-testid="primary-action">
+        <BellPlus className="size-4" />
+        <span className="max-sm:sr-only">{t('rf.title')}</span>
       </Link>
     );
   if (path === `${BASE}/students`)

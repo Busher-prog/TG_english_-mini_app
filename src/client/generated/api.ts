@@ -1486,6 +1486,217 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/students/{id}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Report recipient and payer for today, with the reason when nothing can be sent. */
+        get: operations["get_teacher_students_id_recipients"];
+        /** @description Reports on (by age) or off, and which parent receives them. */
+        put: operations["put_teacher_students_id_recipients"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/parent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description «Подключить родителя»: creates (or reuses) a parent and makes them the report recipient. Then send them a link with /teacher/payers/{id}/invite. */
+        post: operations["post_teacher_students_id_parent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The parent opened the link: the teacher confirms or rejects the Telegram account. Nothing is sent to them before. */
+        post: operations["post_teacher_payers_id_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/payers/{id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Removes the parent’s Telegram link. Messages stop until a new link is opened and confirmed. */
+        post: operations["post_teacher_payers_id_disconnect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Message templates. */
+        get: operations["get_teacher_templates"];
+        put?: never;
+        /** @description New template. Unknown variables are refused (422 UNKNOWN_VARIABLE). */
+        post: operations["post_teacher_templates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Changes a template. Scheduled messages keep their own text. */
+        put: operations["put_teacher_templates_id"];
+        post?: never;
+        /** @description Deletes a template. */
+        delete: operations["delete_teacher_templates_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/messages/scheduled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Messages to send later or repeating, then done and cancelled ones. */
+        get: operations["get_teacher_messages_scheduled"];
+        put?: never;
+        /** @description Sends now or plans a message. */
+        post: operations["post_teacher_messages_scheduled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/messages/scheduled/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Changes a planned message (text, time, repeat, recipients). */
+        put: operations["put_teacher_messages_scheduled_id"];
+        post?: never;
+        /** @description Cancels a planned message. Already sent copies stay in the log. */
+        delete: operations["delete_teacher_messages_scheduled_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/messages/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Who would get the message and the text each recipient sees; skipped contacts with the reason. Writes nothing. */
+        post: operations["post_teacher_messages_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/messages/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Messages to students and parents: planned, sent, skipped, failed. */
+        get: operations["get_teacher_messages_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/automation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Notification settings with the next send and the reason of a pause. */
+        get: operations["get_teacher_automation"];
+        /** @description Changes notification settings. */
+        put: operations["put_teacher_automation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/students/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The next monthly report: month, send day, recipient, comment, and how the last one went. */
+        get: operations["get_teacher_students_id_report"];
+        /** @description The teacher’s comment for the next monthly report (optional). */
+        put: operations["put_teacher_students_id_report"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1545,6 +1756,11 @@ export interface components {
             timezone: string;
             dailyLimit: number;
             active: boolean;
+            /**
+             * Format: date
+             * @description Decides who gets reports and money messages (18+ the student, before that a confirmed parent), checked on the day of sending.
+             */
+            birthDate?: string;
         };
         Settings: {
             reminder: boolean;
@@ -2242,6 +2458,8 @@ export interface components {
             attendees: components["schemas"]["EventAttendee"][];
             /** @description Still scheduled after its end: ask the teacher whether it took place. */
             needsConfirmation: boolean;
+            /** @description https link of an online lesson; an empty string removes it. */
+            meetingUrl?: string;
         };
         EventInput: {
             title?: string;
@@ -2258,6 +2476,8 @@ export interface components {
             lessonId?: string;
             note?: string;
             repeat?: components["schemas"]["Repeat"];
+            /** @description https link of an online lesson; an empty string removes it. */
+            meetingUrl?: string;
         };
         EventUpdate: {
             title?: string;
@@ -2275,6 +2495,8 @@ export interface components {
              * @enum {string}
              */
             scope?: "one" | "following";
+            /** @description https link of an online lesson; an empty string removes it. */
+            meetingUrl?: string;
         };
         AttendanceInput: {
             status: components["schemas"]["EventStatus"];
@@ -2339,13 +2561,20 @@ export interface components {
              * @description kind student: the student who pays for themself.
              */
             studentId?: string;
-            /** @description Messages can be sent: the parent linked their Telegram, or the paying student is connected. */
+            /** @description Messages can be sent: the parent linked their Telegram and the teacher confirmed it, or the paying student is connected. */
             linked: boolean;
             paused: boolean;
             /** @enum {string} */
             locale: "ru" | "uk" | "en";
             timezone: string;
             studentIds: string[];
+            /** @description The parent opened the link; waiting for the teacher to confirm. */
+            pending: boolean;
+            /**
+             * Format: date-time
+             * @description The latest unused link and when it expires.
+             */
+            inviteExpiresAt?: string;
         };
         PayerInput: {
             /** @enum {string} */
@@ -2654,7 +2883,7 @@ export interface components {
         Remindable: {
             ok: boolean;
             /** @enum {string} */
-            reason?: "no_payer" | "not_linked" | "paused" | "already_today" | "nothing_due";
+            reason?: "no_payer" | "not_linked" | "paused" | "already_today" | "nothing_due" | "minor_self_payer";
             /** @description The message, to copy when it cannot be sent. */
             text?: string;
         };
@@ -3001,6 +3230,243 @@ export interface components {
                 lessons?: components["schemas"]["WorkspaceSlot"][];
                 review?: components["schemas"]["WorkspaceSlot"][];
             };
+        };
+        /**
+         * @description Why nothing can be sent, and what the teacher can do about it.
+         * @enum {string}
+         */
+        RecipientReason: "unknown_age" | "no_parent" | "parent_pending" | "parent_not_linked" | "student_not_linked" | "minor_self_payer" | "no_payer" | "paused" | "report_off" | "archived";
+        Recipient: {
+            ok: boolean;
+            /** @enum {string} */
+            to?: "parent" | "student";
+            name?: string;
+            /** Format: uuid */
+            payerId?: string;
+            reason?: components["schemas"]["RecipientReason"];
+        };
+        /** @description Who receives progress reports and money messages for this student today. The payer never gets progress unless they are also the report recipient. */
+        StudentRecipients: {
+            /** Format: date */
+            birthDate?: string;
+            age?: number;
+            /** @enum {string} */
+            adult: "yes" | "no" | "unknown";
+            /** @enum {string} */
+            reportMode: "auto" | "off";
+            /** Format: uuid */
+            reportParentId?: string;
+            report: components["schemas"]["Recipient"];
+            payer: components["schemas"]["Recipient"];
+        };
+        StudentRecipientsUpdate: {
+            /** @enum {string} */
+            reportMode?: "auto" | "off";
+            /** @description A parent (payer of kind parent) id, or an empty string to clear. */
+            reportParentId?: string;
+        };
+        ParentInput: {
+            name?: string;
+            /** @enum {string} */
+            locale?: "ru" | "uk" | "en";
+            timezone?: string;
+            /**
+             * Format: uuid
+             * @description Use an existing parent instead of creating one.
+             */
+            payerId?: string;
+        };
+        PayerConfirm: {
+            /** @enum {string} */
+            decision: "confirm" | "reject";
+        };
+        MessageTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "general" | "payment";
+            /** @enum {string} */
+            locale: "ru" | "uk" | "en";
+            body: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MessageTemplateInput: {
+            name: string;
+            /** @enum {string} */
+            kind: "general" | "payment";
+            /** @enum {string} */
+            locale: "ru" | "uk" | "en";
+            body: string;
+        };
+        ScheduledMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "general" | "payment";
+            /** @enum {string} */
+            audience: "students" | "parents" | "group" | "all";
+            studentIds: string[];
+            /** Format: uuid */
+            groupId?: string;
+            body: string;
+            /** Format: uuid */
+            templateId?: string;
+            timezone: string;
+            localTime: string;
+            /** @enum {string} */
+            repeat: "none" | "daily" | "weekly" | "monthly";
+            monthDay?: number;
+            /** Format: date-time */
+            nextAt?: string;
+            /** @enum {string} */
+            status: "active" | "done" | "cancelled";
+            runs: number;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description «Сейчас» sends at once (repeat none). Payment messages follow the payer rules: one financial message per payer a day, only confirmed adults. */
+        ScheduledMessageInput: {
+            /** @enum {string} */
+            kind: "general" | "payment";
+            /** @enum {string} */
+            audience: "students" | "parents" | "group" | "all";
+            studentIds?: string[];
+            /** Format: uuid */
+            groupId?: string;
+            body: string;
+            /** Format: uuid */
+            templateId?: string;
+            timezone: string;
+            /** @enum {string} */
+            when: "now" | "later";
+            /**
+             * Format: date
+             * @description First day, for later
+             */
+            date?: string;
+            /** @description HH:MM in timezone */
+            localTime?: string;
+            /** @enum {string} */
+            repeat?: "none" | "daily" | "weekly" | "monthly";
+        };
+        MessageRecipient: {
+            key: string;
+            /** @enum {string} */
+            kind: "student" | "parent" | "payer";
+            name: string;
+            studentNames: string[];
+            ok: boolean;
+            /** @enum {string} */
+            reason?: "unknown_age" | "no_parent" | "parent_pending" | "parent_not_linked" | "student_not_linked" | "minor_self_payer" | "no_payer" | "paused" | "report_off" | "archived" | "already_today" | "no_debt" | "claim_pending" | "missing_value";
+            /**
+             * Format: date-time
+             * @description Something was already sent to this recipient in the last 24 hours.
+             */
+            recentAt?: string;
+            /** @description The Telegram text this recipient gets. */
+            text?: string;
+        };
+        MessagePreview: {
+            recipients: components["schemas"]["MessageRecipient"][];
+            count: number;
+            skipped: number;
+            /** Format: date-time */
+            firstAt?: string;
+        };
+        MessageLogItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            kind: string;
+            /** @enum {string} */
+            recipientKind: "student" | "parent" | "payer";
+            recipient: string;
+            /** @enum {string} */
+            status: "scheduled" | "sent" | "skipped" | "failed" | "unknown";
+            error?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+        };
+        Automation: {
+            lessonReminder: {
+                enabled: boolean;
+                /** @enum {integer} */
+                minutesBefore: 15 | 30 | 60 | 120 | 180 | 1440;
+            };
+            homeworkNew: {
+                enabled: boolean;
+            };
+            homeworkDue: {
+                enabled: boolean;
+            };
+            homeworkOverdue: {
+                enabled: boolean;
+            };
+            noPractice: {
+                enabled: boolean;
+                days: number;
+            };
+            monthlyReport: {
+                enabled: boolean;
+                time: string;
+            };
+        };
+        /** @description Only the named settings and fields change. */
+        AutomationUpdate: {
+            [key: string]: Record<string, never>;
+        };
+        AutomationItem: {
+            /** @enum {string} */
+            key: "lessonReminder" | "homeworkNew" | "homeworkDue" | "homeworkOverdue" | "noPractice" | "payments" | "monthlyReport";
+            enabled: boolean;
+            /** Format: date-time */
+            nextAt?: string;
+            /** @description Why nothing goes out now. */
+            pause?: string;
+        };
+        AutomationStatus: {
+            settings: components["schemas"]["Automation"];
+            items: components["schemas"]["AutomationItem"][];
+        };
+        /** @description A figure is left out when there is no data for it (never shown as 0). */
+        MonthMetrics: {
+            lessonsHeld?: number;
+            lessonsAttended?: number;
+            homeworkAssigned?: number;
+            homeworkDone?: number;
+            wordsNew?: number;
+            wordsLearned?: number;
+            wordsToReview?: number;
+            practiceDays?: number;
+            bestStreak?: number;
+            month: string;
+        };
+        MonthlyReport: {
+            /** @description The month the next report covers, YYYY-MM. */
+            month: string;
+            /** Format: date */
+            sendOn: string;
+            comment: string;
+            enabled: boolean;
+            recipient: components["schemas"]["Recipient"];
+            last?: {
+                month: string;
+                /** @enum {string} */
+                status: "planned" | "sent" | "skipped" | "failed";
+                reason?: string;
+                /** Format: date-time */
+                at?: string;
+                current?: components["schemas"]["MonthMetrics"];
+                previous?: components["schemas"]["MonthMetrics"];
+            };
+        };
+        MonthlyReportInput: {
+            comment: string;
         };
     };
     responses: never;
@@ -6889,6 +7355,648 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_recipients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRecipients"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_students_id_recipients: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentRecipientsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRecipients"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_students_id_parent: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payers_id_confirm: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayerConfirm"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_payers_id_disconnect: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payer"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplate"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_templates: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplate"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_templates_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageTemplate"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_templates_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_messages_scheduled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMessage"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_messages_scheduled: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMessage"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_messages_scheduled_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMessage"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_messages_scheduled_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduledMessage"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_messages_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduledMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePreview"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_messages_log: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageLogItem"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationStatus"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_automation: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationStatus"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_students_id_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReport"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_students_id_report: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthlyReportInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReport"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

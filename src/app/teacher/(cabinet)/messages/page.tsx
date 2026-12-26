@@ -1,6 +1,7 @@
 'use client';
 
-import { MessageSquare, Send } from 'lucide-react';
+import { BellPlus, MessageSquare, Send } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { useStudents, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
@@ -8,6 +9,7 @@ import type { Student, Thread } from '@/client/types';
 import { Attachments, FilePicker } from '@/components/cabinet/attachments';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
+import { LogView, ScheduledView, TemplatesView } from '@/components/cabinet/messages/hub';
 import { CabinetFailed, useErrorText, useFormat } from '@/components/cabinet/ui';
 import { Avatar, Empty, Loading, PageTitle, TextArea, fullName } from '@/components/teacher/common';
 import { useToast } from '@/components/student/toast';
@@ -135,7 +137,53 @@ function Conversation({ thread, student }: { thread: Thread; student?: Student }
   );
 }
 
+type View = 'inbox' | 'scheduled' | 'log' | 'templates';
+const VIEWS: View[] = ['inbox', 'scheduled', 'log', 'templates'];
+
+/** Lumy §7: the inbox, planned messages, the send log and templates in one place. */
 export default function MessagesPage() {
+  const { t } = useCabinet();
+  const router = useRouter();
+  const params = useSearchParams();
+  const v = params.get('view') as View | null;
+  const view: View = v && VIEWS.includes(v) ? v : 'inbox';
+  return (
+    <>
+      <PageTitle
+        title={t('nav.messages')}
+        subtitle={t('msg.subtitle')}
+        actions={
+          <Button asChild size="sm" data-testid="create-reminder">
+            <Link href={`${BASE}/messages/new`}>
+              <BellPlus className="size-4" /> {t('rf.title')}
+            </Link>
+          </Button>
+        }
+      />
+      <div role="tablist" aria-label={t('nav.messages')} className="no-scrollbar mb-6 flex gap-1 overflow-x-auto border-b border-border">
+        {VIEWS.map((x) => (
+          <button
+            key={x}
+            type="button"
+            role="tab"
+            aria-selected={view === x}
+            data-testid={`hub-${x}`}
+            onClick={() => router.replace(x === 'inbox' ? `${BASE}/messages` : `${BASE}/messages?view=${x}`, { scroll: false })}
+            className={cn('-mb-px border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap', view === x ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}
+          >
+            {t(`hub.tab.${x}` as CabinetKey)}
+          </button>
+        ))}
+      </div>
+      {view === 'inbox' && <Inbox />}
+      {view === 'scheduled' && <ScheduledView />}
+      {view === 'log' && <LogView {...(params.get('schedule') ? { scheduleId: params.get('schedule')! } : {})} />}
+      {view === 'templates' && <TemplatesView />}
+    </>
+  );
+}
+
+function Inbox() {
   const { t } = useCabinet();
   const router = useRouter();
   const params = useSearchParams();
@@ -154,7 +202,6 @@ export default function MessagesPage() {
 
   return (
     <>
-      <PageTitle title={t('nav.messages')} subtitle={t('msg.subtitle')} />
       {all.length === 0 ? (
         <Empty icon={MessageSquare} title={t('msg.empty')} hint={t('msg.emptyHint')} />
       ) : (

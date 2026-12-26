@@ -4,7 +4,10 @@ import * as cards from './services/cards';
 import { exportCsv } from './services/exports';
 import * as imports from './services/imports';
 import * as reminders from './services/reminders';
+import * as automation from './services/automation';
 import * as billing from './services/billing';
+import * as outreach from './services/outreach';
+import * as recipients from './services/recipients';
 import * as decks from './services/decks';
 import * as events from './services/events';
 import * as files from './services/files';
@@ -147,6 +150,25 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   delete_teacher_telegram: (c) => telegram.unlinkTeacher(c.sql, c.teacherId),
   post_teacher_telegram_link: (c) => telegram.createTeacherLink(c.sql, c.teacherId, c.now),
   post_teacher_telegram_webhook: (c) => telegram.setupWebhook(c.sql, c.teacherId, c.bot, c.origin),
+  get_teacher_students_id_recipients: (c) => recipients.getRecipients(c.sql, c.teacherId, c.path.id, c.now),
+  put_teacher_students_id_recipients: (c) => recipients.setRecipients(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_students_id_parent: (c) => recipients.addParent(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_payers_id_confirm: (c) => billing.confirmPayer(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_payers_id_disconnect: (c) => billing.disconnectPayer(c.sql, c.teacherId, c.path.id),
+  get_teacher_templates: (c) => outreach.listTemplates(c.sql, c.teacherId),
+  post_teacher_templates: (c) => outreach.createTemplate(c.sql, c.teacherId, c.body as never, c.now),
+  put_teacher_templates_id: (c) => outreach.updateTemplate(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  delete_teacher_templates_id: (c) => outreach.deleteTemplate(c.sql, c.teacherId, c.path.id),
+  get_teacher_messages_scheduled: (c) => outreach.listScheduled(c.sql, c.teacherId),
+  post_teacher_messages_scheduled: (c) => outreach.createScheduled(c.sql, c.teacherId, c.body as never, c.now),
+  put_teacher_messages_scheduled_id: (c) => outreach.updateScheduled(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  delete_teacher_messages_scheduled_id: (c) => outreach.cancelScheduled(c.sql, c.teacherId, c.path.id, c.now),
+  post_teacher_messages_preview: (c) => outreach.preview(c.sql, c.teacherId, c.body as never, c.now),
+  get_teacher_messages_log: (c) => outreach.messageLog(c.sql, c.teacherId, c.query.limit),
+  get_teacher_automation: (c) => automation.automationStatus(c.sql, c.teacherId, c.now),
+  put_teacher_automation: (c) => automation.saveAutomation(c.sql, c.teacherId, c.body, c.now),
+  get_teacher_students_id_report: (c) => automation.getReport(c.sql, c.teacherId, c.path.id, c.now),
+  put_teacher_students_id_report: (c) => automation.saveReportComment(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
 };
 
 /** Writes whose response must not be replayed from the idempotency cache. */

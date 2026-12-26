@@ -1,5 +1,6 @@
 import { ApiError, newId } from '@/client/errors';
 import type { Profile, Settings } from '@/client/types';
+import { isBirthDate } from './recipients';
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 
@@ -39,6 +40,8 @@ export function checkProfile(p: Profile | undefined): Profile {
   const lastName = typeof p.lastName === 'string' ? p.lastName.trim() : '';
   if (!firstName || firstName.length > 60 || lastName.length > 60) throw invalid('First name is required (up to 60 characters)');
   if (p.age !== undefined && (!Number.isInteger(p.age) || p.age < 4 || p.age > 99)) throw invalid('Age must be 4–99');
+  const birthDate = p.birthDate === '' ? undefined : p.birthDate;
+  if (birthDate !== undefined && !isBirthDate(birthDate, new Date().toISOString().slice(0, 10))) throw invalid('Birth date must be a real date, 3–100 years ago');
   if (!LEVELS.includes(p.level)) throw invalid('Unknown level');
   if (!['uk', 'ru'].includes(p.native) || !['uk', 'ru', 'en'].includes(p.ui)) throw invalid('Unknown language');
   if (!isTimeZone(p.timezone)) throw invalid('Unknown time zone');
@@ -48,6 +51,7 @@ export function checkProfile(p: Profile | undefined): Profile {
     firstName,
     ...(lastName ? { lastName } : {}),
     ...(p.age !== undefined ? { age: p.age } : {}),
+    ...(birthDate !== undefined ? { birthDate } : {}),
     level: p.level,
     native: p.native,
     ui: p.ui,
