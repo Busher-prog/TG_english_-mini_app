@@ -1420,6 +1420,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The teacher’s own to-do items: open first, then done. */
+        get: operations["get_teacher_tasks"];
+        put?: never;
+        post: operations["post_teacher_tasks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["put_teacher_tasks_id"];
+        post?: never;
+        delete: operations["delete_teacher_tasks_id"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/billing/monthly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Payments received per month for the last months (12 by default, at most 24). */
+        get: operations["get_teacher_billing_monthly"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_workspace"];
+        put: operations["put_teacher_workspace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2677,11 +2743,40 @@ export interface components {
              */
             overdueMinor: number;
             claims: number;
+            /**
+             * Format: int64
+             * @description Charges created in the period (not voided).
+             */
+            chargedMinor: number;
+            /**
+             * Format: int64
+             * @description Unpaid, due today or later, without charges under a pending «Я оплатил».
+             */
+            upcomingMinor: number;
+            /**
+             * Format: int64
+             * @description Unpaid after the due date, without charges under a pending «Я оплатил».
+             */
+            overdueOpenMinor: number;
+            /**
+             * Format: int64
+             * @description Sum of pending «Я оплатил» claims.
+             */
+            claimsMinor: number;
         };
         BillingSummary: {
             totals: components["schemas"]["CurrencyTotal"][];
             rows: components["schemas"]["BillingRow"][];
             claims: components["schemas"]["Claim"][];
+            /**
+             * Format: date
+             * @description The date balances and «overdue» are computed for.
+             */
+            asOf: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
         };
         ReminderRules: {
             /** @description Automatic reminders. Off until the teacher turns them on after the preview. */
@@ -2850,6 +2945,62 @@ export interface components {
             };
             /** @description Students whose payers get no automatic reminders. */
             excludedStudentIds?: string[];
+        };
+        /** @description A personal to-do item of the teacher («Мои задачи»). Never shown to students. */
+        TeacherTask: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            done: boolean;
+            /** Format: date-time */
+            doneAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        TeacherTaskInput: {
+            title: string;
+        };
+        TeacherTaskUpdate: {
+            title?: string;
+            done?: boolean;
+        };
+        MonthReceived: {
+            /** @description YYYY-MM */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /** Format: int64 */
+            receivedMinor: number;
+        };
+        /** @description Confirmed payments minus refunds per calendar month (by payment date) and currency; months without payments are left out. Currencies are never added together. */
+        MonthlyReceived: {
+            /** @description First month, YYYY-MM */
+            from: string;
+            /** @description Last month, YYYY-MM */
+            to: string;
+            months: components["schemas"]["MonthReceived"][];
+        };
+        WorkspaceSlot: {
+            /** @enum {string} */
+            id: "next" | "schedule" | "inbox" | "practice" | "finance" | "tasks" | "quick";
+            /**
+             * @description Columns taken on a wide screen.
+             * @enum {integer}
+             */
+            width: 1 | 2 | 3;
+            /** @description Hidden widgets keep their data; the teacher can show them again. */
+            hidden: boolean;
+        };
+        /** @description The teacher’s workspace: the chosen preset and, per preset, the widgets in order. A preset without a saved layout uses the default. */
+        Workspace: {
+            /** @enum {integer} */
+            version: 1;
+            /** @enum {string} */
+            preset: "desk" | "lessons" | "review";
+            layouts: {
+                desk?: components["schemas"]["WorkspaceSlot"][];
+                lessons?: components["schemas"]["WorkspaceSlot"][];
+                review?: components["schemas"]["WorkspaceSlot"][];
+            };
         };
     };
     responses: never;
@@ -6509,6 +6660,235 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CsvExport"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_tasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherTask"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_tasks: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherTaskInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherTask"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_tasks_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherTaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherTask"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_teacher_tasks_id: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_billing_monthly: {
+        parameters: {
+            query?: {
+                months?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReceived"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_workspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_workspace: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Workspace"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

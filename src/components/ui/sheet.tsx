@@ -36,3 +36,30 @@ export function SheetContent({ className, children, title, description, ...props
     </DialogPrimitive.Portal>
   );
 }
+
+/** Side drawer for details on a wide screen; full width on a phone. */
+export function DrawerContent({ className, children, title, description, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: string }) {
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+      <DialogPrimitive.Content
+        className={cn(
+          'fixed inset-y-0 right-0 z-50 w-full max-w-xl overflow-y-auto border-l border-border bg-card px-6 py-5 shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right max-sm:px-4',
+          className,
+        )}
+        {...props}
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <DialogPrimitive.Title className="truncate text-xl font-semibold tracking-tight">{title}</DialogPrimitive.Title>
+            {description ? <DialogPrimitive.Description className="mt-0.5 text-sm text-muted-foreground">{description}</DialogPrimitive.Description> : <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>}
+          </div>
+          <DialogPrimitive.Close className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground hover:text-foreground" aria-label="Close" data-testid="drawer-close">
+            <XIcon className="size-4" />
+          </DialogPrimitive.Close>
+        </div>
+        {children}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}

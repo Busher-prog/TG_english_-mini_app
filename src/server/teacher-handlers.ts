@@ -12,6 +12,7 @@ import * as lessons from './services/lessons';
 import * as groups from './services/groups';
 import * as app from './services/student-app';
 import * as students from './services/students';
+import * as tasks from './services/tasks';
 import * as threads from './services/threads';
 import * as words from './services/words';
 import * as works from './services/works';
@@ -72,6 +73,16 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_decks_id_sync: (c) => decks.syncDeck(c.sql, c.teacherId, c.path.id),
   delete_teacher_deck_assignments_id: (c) => decks.revokeSending(c.sql, c.teacherId, c.path.id, c.now),
   get_teacher_groups: (c) => groups.listGroups(c.sql, c.teacherId),
+  get_teacher_tasks: (c) => tasks.listTasks(c.sql, c.teacherId),
+  get_teacher_workspace: (c) => tasks.getWorkspace(c.sql, c.teacherId),
+  put_teacher_workspace: (c) => tasks.putWorkspace(c.sql, c.teacherId, c.body, c.now),
+  post_teacher_tasks: (c) => tasks.createTask(c.sql, c.teacherId, c.body, c.now),
+  put_teacher_tasks_id: (c) => tasks.updateTask(c.sql, c.teacherId, c.path.id, c.body, c.now),
+  delete_teacher_tasks_id: async (c) => {
+    await tasks.deleteTask(c.sql, c.teacherId, c.path.id);
+    return { ok: true };
+  },
+  get_teacher_billing_monthly: (c) => billing.monthlyReceived(c.sql, c.teacherId, { months: num(c.query.months) }, c.now),
   post_teacher_groups: (c) => groups.createGroup(c.sql, c.teacherId, c.body, c.now),
   put_teacher_groups_id: (c) => groups.updateGroup(c.sql, c.teacherId, c.path.id, c.body, c.now),
   delete_teacher_groups_id: (c) => groups.deleteGroup(c.sql, c.teacherId, c.path.id),

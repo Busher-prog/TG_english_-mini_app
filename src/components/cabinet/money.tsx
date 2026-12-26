@@ -58,12 +58,27 @@ export function parseMinor(v: string): number | null {
 
 export const toInput = (minor: number) => (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
 
-export function HideMoneyToggle() {
+export function HideMoneyToggle({ compact }: { compact?: boolean } = {}) {
   const { t } = useCabinet();
   const [hidden, setHidden] = useHideMoney();
+  const label = hidden ? t('money.show') : t('money.hide');
+  if (compact)
+    return (
+      <button
+        type="button"
+        onClick={() => setHidden(!hidden)}
+        aria-pressed={hidden}
+        aria-label={label}
+        title={label}
+        className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+        data-testid="hide-money"
+      >
+        {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+      </button>
+    );
   return (
     <Button size="sm" variant="outline" onClick={() => setHidden(!hidden)} aria-pressed={hidden} data-testid="hide-money">
-      {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />} {hidden ? t('money.show') : t('money.hide')}
+      {hidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />} {label}
     </Button>
   );
 }

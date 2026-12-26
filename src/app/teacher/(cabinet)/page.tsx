@@ -1,190 +1,237 @@
 'use client';
 
-import { AlertCircle, BadgeCheck, BellRing, CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
-import Link from 'next/link';
-import { useBilling, useEvents, useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
-import type { BillingRow } from '@/client/types';
-import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
-import { BASE } from '@/components/cabinet/shell';
-import { CabinetFailed, StatusBadge, byName, useFormat } from '@/components/cabinet/ui';
-import { useState } from 'react';
-import { HideMoneyToggle, useMoney } from '@/components/cabinet/money';
-import { Avatar, Empty, Loading, PageTitle, Panel, fullName, td, th } from '@/components/teacher/common';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, GripVertical, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { tkeys, useTeacherWrite, useWorkspace } from '@/client/teacher-hooks';
+import { useCabinet, DATE_LOCALE, type CabinetKey } from '@/components/cabinet/i18n';
+import { useErrorText } from '@/components/cabinet/ui';
+import {
+  FinanceWidget,
+  InboxWidget,
+  NextLessonWidget,
+  PracticeWidget,
+  QuickWidget,
+  ScheduleWidget,
+  TasksWidget,
+  WIDGET_META,
+} from '@/components/cabinet/workspace/widgets';
+import { useToast } from '@/components/student/toast';
 import { Button } from '@/components/ui/button';
+import { DEFAULT_LAYOUTS, DEFAULT_WORKSPACE, PRESETS, layoutOf, type PresetId, type Slot, type WidgetId, type Workspace } from '@/domain/workspace';
 import { cn } from '@/lib/utils';
 
-/** Later-stage queues: shown so the teacher sees what is coming, without fake numbers. */
-const LATER: { key: CabinetKey; stage: string; group: 'learning' | 'money' }[] = [
-  { key: 'overview.inactive', stage: 'T3', group: 'learning' },
-];
+const SPAN: Record<Slot['width'], string> = { 1: '', 2: 'md:col-span-2', 3: 'md:col-span-2 xl:col-span-3' };
 
-function QueueItem({ icon: Icon, label, hint, value, href, tone }: { icon: LucideIcon; label: string; hint: string; value: number; href: string; tone: 'warning' | 'info' }) {
-  return (
-    <Link href={href} className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/30">
-      <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', tone === 'warning' ? 'bg-warning-soft text-warning' : 'bg-info-soft text-info')}>
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
-      </span>
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
-    </Link>
+function Widget({ id, width }: { id: WidgetId; width: Slot['width'] }) {
+  switch (id) {
+    case 'next':
+      return <NextLessonWidget wide={width > 1} />;
+    case 'schedule':
+      return <ScheduleWidget />;
+    case 'inbox':
+      return <InboxWidget />;
+    case 'practice':
+      return <PracticeWidget />;
+    case 'finance':
+      return <FinanceWidget />;
+    case 'tasks':
+      return <TasksWidget />;
+    case 'quick':
+      return <QuickWidget />;
+  }
+}
+
+const noSubscribe = () => () => {};
+/** Today and the teacher's zone as the browser sees them; empty during server render (no mismatch). */
+function useToday() {
+  const { locale } = useCabinet();
+  return useSyncExternalStore(
+    noSubscribe,
+    () => {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const date = new Intl.DateTimeFormat(DATE_LOCALE[locale], { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+      const city = zone.split('/').pop()?.replace(/_/g, ' ') ?? zone;
+      return `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${city}`;
+    },
+    () => '',
   );
 }
 
-function PaymentCell({ rows, money, none }: { rows: BillingRow[]; money: ReturnType<typeof useMoney>; none: React.ReactNode }) {
+/** «Мой рабочий стол» (Lumy redesign §3): widgets in a preset the teacher can arrange; stored per teacher on the server. */
+export default function WorkspacePage() {
   const { t } = useCabinet();
-  const due = rows.filter((r) => r.dueMinor > 0);
-  if (!rows.some((r) => r.plan || r.chargedMinor)) return <>{none}</>;
-  if (!due.length) return <span className="text-success">{t('bill.paid')}</span>;
-  return (
-    <span className="flex flex-col">
-      {due.map((r) => (
-        <span key={r.currency} className={r.overdueMinor > 0 ? 'font-medium text-danger' : ''}>
-          {money(r.dueMinor, r.currency)}
-        </span>
-      ))}
-    </span>
-  );
-}
+  const toast = useToast();
+  const errorText = useErrorText();
+  const qc = useQueryClient();
+  const stored = useWorkspace();
+  const save = useTeacherWrite('put_teacher_workspace');
+  const today = useToday();
+  const ws: Workspace = stored.data ? (stored.data as Workspace) : DEFAULT_WORKSPACE;
+  const [draft, setDraft] = useState<Slot[] | null>(null);
+  const editing = draft !== null;
+  const slots = draft ?? layoutOf(ws);
+  const dirty = editing && JSON.stringify(draft) !== JSON.stringify(layoutOf(ws));
 
-export default function OverviewPage() {
-  const { t } = useCabinet();
-  const fmt = useFormat();
-  const students = useStudents();
-  const groups = useGroups();
-  const threads = useTeacherThreads();
-  const toReview = useTeacherAssignments({ state: 'submitted' });
-  const [day] = useState(() => {
-    const d = new Date();
-    return { from: new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString(), to: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString() };
-  });
-  const today = useEvents(day);
-  const billing = useBilling();
-  const money = useMoney();
-  const overdueStudents = new Set((billing.data?.rows ?? []).filter((r) => r.overdueMinor > 0).map((r) => r.studentId)).size;
-  const escalated = new Set((billing.data?.rows ?? []).filter((r) => r.escalated).map((r) => r.studentId)).size;
-  const todayPlanned = (today.data ?? []).filter((e) => e.status !== 'cancelled');
+  const persist = (next: Workspace, done?: () => void) => {
+    qc.setQueryData(tkeys.workspace, next);
+    save.mutate({ body: next }, { onSuccess: () => done?.(), onError: (e) => (toast(errorText(e), 'error'), void stored.refetch()) });
+  };
+  const cancel = () => {
+    if (dirty && !window.confirm(t('ws.discard'))) return;
+    setDraft(null);
+  };
+  useEffect(() => {
+    if (!editing) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (e.target as HTMLElement).closest('input,select,textarea')) return;
+      if (dirty && !window.confirm(t('ws.discard'))) return;
+      setDraft(null);
+    };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [editing, dirty, t]);
 
-  if (students.isPending) return <Loading rows={5} height="h-16" />;
-  if (students.isError) return <CabinetFailed error={students.error} onRetry={() => void students.refetch()} />;
+  const move = (from: number, to: number) => {
+    if (!draft || to < 0 || to >= draft.length || from === to) return;
+    const next = [...draft];
+    const [x] = next.splice(from, 1);
+    next.splice(to, 0, x!);
+    setDraft(next);
+  };
+  const patch = (id: WidgetId, p: Partial<Slot>) => draft && setDraft(draft.map((s) => (s.id === id ? { ...s, ...p } : s)));
+  const [dragging, setDragging] = useState<number | null>(null);
 
-  const current = students.data.filter((s) => s.status !== 'archived').sort(byName);
-  const notConnected = current.filter((s) => s.status === 'not_invited' || s.status === 'invited').length;
-  const paused = current.filter((s) => s.status === 'paused').length;
-  const unanswered = (threads.data ?? []).filter((x) => x.messages[x.messages.length - 1]?.author === 'student').length;
-  const groupName = new Map((groups.data ?? []).map((g) => [g.id, g.name]));
-  const none = <span className="text-muted-foreground">—</span>;
+  const visible = slots.filter((s) => !s.hidden);
+  const hidden = slots.filter((s) => s.hidden);
 
   return (
     <>
-      <PageTitle title={t('overview.title')} subtitle={t('overview.subtitle')} />
-
-      <section aria-labelledby="queue" className="mb-8">
-        <h2 id="queue" className="mb-3 text-[15px] font-semibold">
-          {t('overview.queue')}
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <QueueItem icon={Link2Off} tone="info" label={t('overview.notConnected')} hint={t('overview.notConnectedHint')} value={notConnected} href={`${BASE}/students?status=not_connected`} />
-          <QueueItem icon={Pause} tone="warning" label={t('overview.paused')} hint={t('overview.pausedHint')} value={paused} href={`${BASE}/students?status=paused`} />
-          <QueueItem icon={MessageCircleQuestion} tone="warning" label={t('overview.questions')} hint={t('overview.questionsHint')} value={unanswered} href={`${BASE}/messages`} />
-          <QueueItem
-            icon={CalendarClock}
-            tone="info"
-            label={t('overview.lessonsToday')}
-            hint={todayPlanned.length ? todayPlanned.map((e) => `${fmt.time(e.startsAt)} ${e.title}`).join(' · ') : t('overview.noLessonsToday')}
-            value={todayPlanned.length}
-            href={`${BASE}/calendar?view=day`}
-          />
-          <QueueItem icon={ClipboardCheck} tone="warning" label={t('overview.reviews')} hint={t('overview.reviewsHint')} value={toReview.data?.length ?? 0} href={`${BASE}/assignments?tab=review`} />
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[30px] leading-tight font-bold tracking-tight">{t('ws.title')}</h1>
+          <p className="mt-1 min-h-5 text-sm text-muted-foreground">{today}</p>
         </div>
-        <h3 className="mt-5 mb-3 flex items-center justify-between text-sm font-semibold text-muted-foreground">
-          {t('overview.money')}
-          <HideMoneyToggle />
-        </h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <QueueItem icon={BadgeCheck} tone="warning" label={t('overview.claims')} hint={t('overview.claimsHint')} value={billing.data?.claims.length ?? 0} href={`${BASE}/payments`} />
-          <QueueItem icon={AlertCircle} tone="warning" label={t('overview.overdue')} hint={t('overview.overdueHint')} value={overdueStudents} href={`${BASE}/payments`} />
-          <QueueItem icon={BellRing} tone="warning" label={t('overview.escalated')} hint={t('overview.escalatedHint')} value={escalated} href={`${BASE}/payments`} />
-        </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {LATER.map((q) => (
-            <div key={q.key} className="flex items-center gap-3 rounded-2xl border border-dashed border-border p-4 text-muted-foreground" aria-disabled="true">
-              <CircleSlash className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 text-sm">
-                <span className="block">{t(q.key)}</span>
-                <span className="block text-xs">{t('overview.stage', { stage: q.stage })}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <Panel title={t('overview.table')} bodyClassName="p-0">
-        {current.length === 0 ? (
-          <div className="p-5">
-            <Empty
-              icon={UserPlus}
-              title={t('overview.empty')}
-              hint={t('overview.emptyHint')}
-              action={
-                <Button asChild size="sm">
-                  <Link href={`${BASE}/students/new`}>{t('students.add')}</Link>
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
-              <thead className="border-b border-border">
-                <tr>
-                  <th className={th}>{t('col.student')}</th>
-                  <th className={th}>{t('col.lastPractice')}</th>
-                  <th className={th}>{t('col.cards')}</th>
-                  <th className={th}>{t('col.difficult')}</th>
-                  <th className={th}>{t('col.test')}</th>
-                  <th className={th}>{t('col.homework')}</th>
-                  <th className={th}>{t('col.payment')}</th>
-                  <th className={th}>{t('col.status')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {current.map((s) => (
-                  <tr key={s.id} className="hover:bg-muted/40">
-                    <td className={td}>
-                      <Link href={`${BASE}/students/${s.id}`} className="flex min-w-0 items-center gap-3 font-medium hover:underline">
-                        <Avatar name={fullName(s.profile)} />
-                        <span className="min-w-0">
-                          <span className="block truncate">{fullName(s.profile)}</span>
-                          <span className="block truncate text-xs font-normal text-muted-foreground">
-                            {[s.profile.level, ...s.groupIds.map((g) => groupName.get(g)).filter(Boolean)].join(' · ')}
-                          </span>
-                        </span>
-                      </Link>
-                    </td>
-                    {/* Practice, cards, tests, homework and payments arrive in T2–T6: no invented numbers. */}
-                    <td className={td} title={t('common.noData')}>
-                      {none}
-                    </td>
-                    <td className={td}>{none}</td>
-                    <td className={td}>{none}</td>
-                    <td className={td}>{none}</td>
-                    <td className={td}>{none}</td>
-                    <td className={td}>
-                      <PaymentCell rows={(billing.data?.rows ?? []).filter((r) => r.studentId === s.id)} money={money} none={none} />
-                    </td>
-                    <td className={td}>
-                      <StatusBadge status={s.status} />
-                    </td>
-                  </tr>
+        <div className="flex flex-wrap items-center gap-2">
+          {editing ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setDraft(DEFAULT_LAYOUTS[ws.preset].map((s) => ({ ...s })))} data-testid="ws-reset">
+                <RotateCcw className="size-4" /> {t('ws.reset')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={cancel}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                size="sm"
+                disabled={save.isPending}
+                data-testid="ws-done"
+                onClick={() => persist({ ...ws, layouts: { ...ws.layouts, [ws.preset]: draft! } }, () => setDraft(null))}
+              >
+                {t('ws.done')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <label className="sr-only" htmlFor="ws-preset">
+                {t('ws.preset')}
+              </label>
+              <select
+                id="ws-preset"
+                value={ws.preset}
+                disabled={stored.isPending || save.isPending}
+                onChange={(e) => persist({ ...ws, preset: e.target.value as PresetId })}
+                className="h-10 rounded-xl border border-border bg-card px-3 text-sm font-medium"
+                data-testid="ws-preset"
+              >
+                {PRESETS.map((p) => (
+                  <option key={p} value={p}>
+                    {t(`ws.preset.${p}` as CabinetKey)}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+              <Button variant="outline" size="sm" className="h-10" onClick={() => setDraft(layoutOf(ws))} disabled={stored.isPending} data-testid="ws-customize">
+                <SlidersHorizontal className="size-4" /> {t('ws.customize')}
+              </Button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {editing && <p className="mb-4 rounded-xl border border-primary/30 bg-primary-soft px-4 py-3 text-sm">{t('ws.customizeHint')}</p>}
+
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" data-testid="ws-grid">
+        {visible.map((s) => {
+          const index = slots.indexOf(s);
+          return (
+            <div
+              key={s.id}
+              className={cn('relative min-w-0', SPAN[s.width], editing && 'rounded-[20px] ring-2 ring-primary/40 ring-offset-4 ring-offset-background', dragging === index && 'opacity-50')}
+              draggable={editing}
+              onDragStart={(e) => {
+                setDragging(index);
+                e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragEnd={() => setDragging(null)}
+              onDragOver={(e) => editing && e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragging !== null) move(dragging, index);
+                setDragging(null);
+              }}
+              data-widget={s.id}
+            >
+              {editing && (
+                <div className="absolute inset-x-3 top-3 z-10 flex items-center gap-1 rounded-xl border border-border bg-card/95 p-1 shadow-lg backdrop-blur">
+                  <GripVertical className="size-4 cursor-grab text-muted-foreground" aria-hidden />
+                  <span className="mr-auto truncate px-1 text-xs font-medium">{t(WIDGET_META[s.id].key)}</span>
+                  <button type="button" className="grid size-8 place-items-center rounded-lg hover:bg-muted" aria-label={t('ws.moveEarlier', { name: t(WIDGET_META[s.id].key) })} onClick={() => move(index, index - 1)}>
+                    <ArrowLeft className="size-4" />
+                  </button>
+                  <button type="button" className="grid size-8 place-items-center rounded-lg hover:bg-muted" aria-label={t('ws.moveLater', { name: t(WIDGET_META[s.id].key) })} onClick={() => move(index, index + 1)}>
+                    <ArrowRight className="size-4" />
+                  </button>
+                  <select
+                    aria-label={t('ws.width', { name: t(WIDGET_META[s.id].key) })}
+                    value={s.width}
+                    onChange={(e) => patch(s.id, { width: Number(e.target.value) as Slot['width'] })}
+                    className="h-8 rounded-lg border border-border bg-card px-1.5 text-xs"
+                  >
+                    {[1, 2, 3].map((n) => (
+                      <option key={n} value={n}>
+                        {t('ws.cols', { n })}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="grid size-8 place-items-center rounded-lg hover:bg-muted" aria-label={t('ws.hide', { name: t(WIDGET_META[s.id].key) })} onClick={() => patch(s.id, { hidden: true })} data-testid={`hide-${s.id}`}>
+                    <EyeOff className="size-4" />
+                  </button>
+                </div>
+              )}
+              <div className={cn('h-full', editing && 'pointer-events-none select-none')} aria-hidden={editing || undefined}>
+                <Widget id={s.id} width={s.width} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {editing && hidden.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-dashed border-border p-4" aria-labelledby="ws-hidden">
+          <h2 id="ws-hidden" className="mb-3 text-sm font-semibold">
+            {t('ws.hidden')}
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {hidden.map((s) => (
+              <Button key={s.id} variant="outline" size="sm" onClick={() => patch(s.id, { hidden: false })} data-testid={`show-${s.id}`}>
+                <Eye className="size-4" /> {t(WIDGET_META[s.id].key)}
+              </Button>
+            ))}
           </div>
-        )}
-      </Panel>
+        </section>
+      )}
+      {!editing && visible.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{t('ws.allHidden')}</p>
+      )}
     </>
   );
 }

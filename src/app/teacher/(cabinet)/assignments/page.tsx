@@ -11,6 +11,7 @@ import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, useFormat } from '@/components/cabinet/ui';
 import { ReviewDialog } from '@/components/cabinet/work-review';
 import { WorkKindIcon } from '@/components/cabinet/work-ui';
+import { MaterialsTabs } from '@/components/cabinet/materials-tabs';
 import { Empty, Loading, PageTitle, TextInput, fullName, td, th } from '@/components/teacher/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export default function AssignmentsPage() {
 
   return (
     <>
+      <MaterialsTabs />
       <PageTitle
         title={t('nav.assignments')}
         subtitle={t('work.subtitle')}
