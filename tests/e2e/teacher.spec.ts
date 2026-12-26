@@ -143,10 +143,10 @@ test('groups, bulk add, search and isolation between teachers', async ({ page, c
   await other.close();
 });
 
-test('later sections say which stage brings them', async ({ page, context }) => {
+test('payments page opens and the cabinet switches language', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/teacher/payments');
-  await expect(page.getByText('Этап T6')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Оплаты' })).toBeVisible();
   await page.getByRole('link', { name: 'Настройки' }).click();
   await page.getByRole('tab', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

@@ -49,6 +49,8 @@ const NOTIFYING: ReadonlySet<OperationId> = new Set([
   'post_teacher_students_id_minitest',
   'post_teacher_lessons_id_publish',
   'post_teacher_works',
+  'post_teacher_payers_id_remind',
+  'post_teacher_payment_claims_id_resolve',
   'post_teacher_assignments',
   'put_teacher_submissions_id_review',
   'post_assignments_id_submissions',

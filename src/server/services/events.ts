@@ -2,6 +2,7 @@ import type { Attendance, AttendanceInput, Brief, BriefWord, CalendarEvent as Ev
 import { addDays, isValidTimeZone, localDate, localTime, zonedInstant } from '@/domain/time';
 import type { Sql } from '../db';
 import { fail } from '../errors';
+import { billAttendance, type AttendeeBilling } from './billing';
 import { cardReport } from './cards';
 import { nameOf, recipients } from './decks';
 import { getNotes, getStudent, UUID } from './students';
@@ -40,14 +41,14 @@ interface EventRow {
   interval_weeks: number | null;
   until: string | null;
   timezone: string | null;
-  attendees: { student_id: string; profile: { firstName: string; lastName?: string }; attendance: Attendance | null }[];
+  attendees: { student_id: string; profile: { firstName: string; lastName?: string }; attendance: Attendance | null; billing: AttendeeBilling | null }[];
 }
 
 const EVENT = `
   SELECT e.id, e.title, e.starts_at, e.duration_min, e.status, e.moved_from, e.series_id, e.group_id, g.name AS group_name,
          e.lesson_id, COALESCE(l.published->>'title', l.draft->'content'->>'title') AS lesson_title, e.note,
          s.weekdays, s.interval_weeks, to_char(s.until, 'YYYY-MM-DD') AS until, s.timezone,
-         COALESCE((SELECT json_agg(json_build_object('student_id', a.student_id, 'profile', st.profile, 'attendance', a.attendance)
+         COALESCE((SELECT json_agg(json_build_object('student_id', a.student_id, 'profile', st.profile, 'attendance', a.attendance, 'billing', a.billing)
                                    ORDER BY st.profile->>'firstName', a.student_id)
                      FROM learning.event_attendees a JOIN learning.students st ON st.id = a.student_id WHERE a.event_id = e.id), '[]') AS attendees
     FROM learning.events e
@@ -75,7 +76,7 @@ function toEvent(r: EventRow, now: Date): Event {
     ...(r.lesson_id ? { lessonId: r.lesson_id } : {}),
     ...(r.lesson_title ? { lessonTitle: r.lesson_title } : {}),
     note: r.note,
-    attendees: r.attendees.map((a) => ({ studentId: a.student_id, name: nameOf(a.profile), ...(a.attendance ? { attendance: a.attendance } : {}) })),
+    attendees: r.attendees.map((a) => ({ studentId: a.student_id, name: nameOf(a.profile), ...(a.attendance ? { attendance: a.attendance } : {}), ...(a.billing ? { billing: a.billing } : {}) })),
     needsConfirmation: r.status === 'scheduled' && ends <= now,
   };
 }
@@ -331,10 +332,13 @@ export async function setAttendance(sql: Sql, teacherId: string, id: unknown, bo
   if (!body || !STATUSES.includes(body.status as EventStatus)) throw fail(422, 'VALIDATION', 'Unknown status');
   const status = body.status as EventStatus;
   const marks = new Map<string, Attendance>();
+  const decisions = new Map<string, boolean>();
   for (const m of Array.isArray(body.attendees) ? body.attendees : []) {
     if (!e.attendees.some((a) => a.student_id === m?.studentId)) throw fail(422, 'VALIDATION', 'The student is not in this lesson');
     if (!ATTENDANCE.includes(m.attendance)) throw fail(422, 'VALIDATION', 'Unknown attendance');
+    if (m.charge !== undefined && typeof m.charge !== 'boolean') throw fail(422, 'VALIDATION', 'charge is true or false');
     marks.set(m.studentId, m.attendance);
+    if (typeof m.charge === 'boolean') decisions.set(m.studentId, m.charge);
   }
   // Defaults: «Проведено» means everyone came unless marked otherwise; «Пропуск» means nobody did.
   const final = new Map<string, Attendance | null>();
@@ -352,6 +356,17 @@ export async function setAttendance(sql: Sql, teacherId: string, id: unknown, bo
       attendance,
       attendance ? now : null,
     ]);
+  }
+  // The money side (stage T6): a charge, a lesson from a package, or nothing; corrections reverse.
+  const billing = await billAttendance(
+    sql,
+    teacherId,
+    { id: e.id, startsAt: e.starts_at, title: e.title || e.group_name || '', status },
+    [...final].map(([studentId, attendance]) => ({ studentId, attendance, ...(decisions.has(studentId) ? { charge: decisions.get(studentId)! } : {}) })),
+    now,
+  );
+  for (const [studentId, b] of billing) {
+    await sql.query('UPDATE learning.event_attendees SET billing = $3 WHERE event_id = $1 AND student_id = $2', [e.id, studentId, status === 'scheduled' || status === 'cancelled' ? null : b]);
   }
   const marksChanged = e.attendees.some((a) => (a.attendance ?? null) !== final.get(a.student_id));
   if (status !== e.status || marksChanged) {

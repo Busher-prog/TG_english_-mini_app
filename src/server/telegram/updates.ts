@@ -2,6 +2,7 @@ import { isApiError } from '@/client/errors';
 import type { Sql } from '../db';
 import { teacherReply, teacherThread } from '../services/threads';
 import { hashToken } from '../services/students';
+import { bindPayer, claimFromTelegram, PAYER_LINK_PREFIX, payerLink } from '../services/billing';
 import { botLocale, texts, type BotLocale } from './texts';
 
 /**
@@ -42,6 +43,7 @@ export interface BotCall {
 const INVITE = /^[A-Za-z0-9_-]{43}$/;
 export const TEACHER_LINK_PREFIX = 'tch_';
 const TEACHER_LINK = /^tch_[A-Za-z0-9_-]{43}$/;
+const PAYER_LINK = /^pay_[A-Za-z0-9_-]{43}$/;
 const REPLY_WINDOW_MS = 30 * 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -85,6 +87,7 @@ export async function handleUpdate(sql: Sql, update: Update, now: Date, appUrl: 
       return [say(m.chat.id, t.welcomeStranger)];
     }
     if (TEACHER_LINK.test(payload)) return linkTeacher(sql, m, payload.slice(TEACHER_LINK_PREFIX.length), w, now);
+    if (PAYER_LINK.test(payload)) return previewPayer(sql, m, payload.slice(PAYER_LINK_PREFIX.length), w, now);
     if (INVITE.test(payload)) return previewInvite(sql, m, payload, w, now, appUrl);
     return [say(m.chat.id, t.inviteInvalid)];
   }
@@ -226,10 +229,65 @@ async function teacherMessage(sql: Sql, m: TgMessage, teacher: { id: string; loc
   return [say(m.chat.id, t.replySent)];
 }
 
+// --- Payer (parent) ------------------------------------------------------------------------------
+
+/** A parent's account must be their own: not a student's or a teacher's (no debts in a child's chat). */
+async function payerProblem(sql: Sql, token: string, from: TgUser, w: Who, now: Date, lock: boolean): Promise<'payerInvalid' | 'payerTaken' | 'payerAlready' | null> {
+  const link = await payerLink(sql, token, lock);
+  if (!link || link.used_at || link.expires_at <= now) return link?.telegram_id === String(from.id) ? 'payerAlready' : 'payerInvalid';
+  if (w.student || w.teacher) return 'payerTaken';
+  if (link.telegram_id === String(from.id)) return 'payerAlready';
+  return null;
+}
+
+async function previewPayer(sql: Sql, m: TgMessage, token: string, w: Who, now: Date): Promise<BotCall[]> {
+  const link = await payerLink(sql, token, false);
+  const t = texts(link ? botLocale(link.locale) : w.locale);
+  const problem = await payerProblem(sql, token, m.from!, w, now, false);
+  if (problem === 'payerAlready') return [say(m.chat.id, t.payerDone)];
+  if (problem) return [say(m.chat.id, t[problem])];
+  return [say(m.chat.id, t.payerConfirm, { inline_keyboard: [[{ text: t.payerButton, callback_data: `l:${token}` }]] })];
+}
+
+async function acceptPayer(sql: Sql, cb: TgCallback, token: string, now: Date): Promise<BotCall[]> {
+  const w = await who(sql, cb.from);
+  const link = await payerLink(sql, token, true);
+  const t = texts(link ? botLocale(link.locale) : w.locale);
+  const problem = await payerProblem(sql, token, cb.from, w, now, true);
+  const answer: BotCall = { method: 'answerCallbackQuery', params: { callback_query_id: cb.id } };
+  const edit = (text: string): BotCall[] =>
+    cb.message ? [answer, { method: 'editMessageText', params: { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text } }] : [{ ...answer, params: { ...answer.params, text, show_alert: true } }];
+  if (problem === 'payerAlready') return edit(t.payerDone);
+  if (problem) return edit(t[problem]);
+  // One Telegram account pays for one cabinet's family at a time: a new link moves it.
+  await sql.query('UPDATE learning.payers SET telegram_id = NULL WHERE telegram_id = $1', [cb.from.id]);
+  await bindPayer(sql, token, cb.from.id, now);
+  return edit(t.payerDone);
+}
+
+/** «Я оплатил»: a claim for the teacher; it does not confirm the money. */
+async function paidPressed(sql: Sql, cb: TgCallback, requestId: string, now: Date): Promise<BotCall[]> {
+  const result = await claimFromTelegram(sql, cb.from.id, requestId, now);
+  const { rows } = await sql.query<{ locale: string }>(
+    `SELECT p.locale FROM learning.payment_requests r JOIN learning.payers p ON p.id = r.payer_id WHERE r.id::text = $1`,
+    [requestId],
+  );
+  const t = texts(botLocale(rows[0]?.locale ?? cb.from.language_code));
+  const text = result === 'created' ? t.claimThanks : result === 'again' ? t.claimAgain : result === 'paid' ? t.claimPaid : t.claimInvalid;
+  const calls: BotCall[] = [{ method: 'answerCallbackQuery', params: { callback_query_id: cb.id, text } }];
+  if (cb.message && (result === 'created' || result === 'again' || result === 'paid')) {
+    calls.push({ method: 'editMessageReplyMarkup', params: { chat_id: cb.message.chat.id, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } } });
+    calls.push(say(cb.message.chat.id, text));
+  }
+  return calls;
+}
+
 async function onCallback(sql: Sql, cb: TgCallback, now: Date, appUrl: string): Promise<BotCall[]> {
   if (cb.from.is_bot || (cb.message?.chat.type && cb.message.chat.type !== 'private')) return [];
   const data = cb.data ?? '';
   if (data.startsWith('i:') && INVITE.test(data.slice(2))) return acceptInvite(sql, cb, data.slice(2), now, appUrl);
   if (data.startsWith('r:')) return startReply(sql, cb, data.slice(2), now);
+  if (data.startsWith('l:') && INVITE.test(data.slice(2))) return acceptPayer(sql, cb, data.slice(2), now);
+  if (data.startsWith('pc:')) return paidPressed(sql, cb, data.slice(3), now);
   return [{ method: 'answerCallbackQuery', params: { callback_query_id: cb.id } }];
 }

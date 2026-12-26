@@ -230,13 +230,27 @@ function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDone: () =
   const createLesson = useTeacherWrite('post_teacher_lessons');
   const [marks, setMarks] = useState<Record<string, Attendance>>(() => Object.fromEntries(e.attendees.filter((a) => a.attendance).map((a) => [a.studentId, a.attendance!])));
   const [moving, setMoving] = useState(false);
+  // A missed lesson with the «ask» rule: the teacher decides per student whether it is paid.
+  const [charges, setCharges] = useState<Record<string, boolean>>({});
   const [now] = useState(() => Date.now());
   const started = new Date(e.startsAt).getTime() <= now;
   const start = new Date(e.startsAt);
 
   const setStatus = (status: EventStatus) =>
     mark.mutate(
-      { path: { id: e.id }, body: { status, attendees: status === 'done' || status === 'missed' ? Object.entries(marks).map(([studentId, attendance]) => ({ studentId, attendance })) : [] } },
+      {
+        path: { id: e.id },
+        body: {
+          status,
+          attendees:
+            status === 'done' || status === 'missed'
+              ? e.attendees.map((a) => {
+                  const attendance = marks[a.studentId] ?? (status === 'done' ? 'present' : 'absent');
+                  return { studentId: a.studentId, attendance, ...(attendance === 'absent' && charges[a.studentId] !== undefined ? { charge: charges[a.studentId]! } : {}) };
+                })
+              : [],
+        },
+      },
       { onSuccess: () => (toast(t(`event.saved.${status}` as CabinetKey)), onDone()), onError: (x) => toast(errorText(x), 'error') },
     );
 
@@ -284,9 +298,28 @@ function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDone: () =
         <ul className="divide-y divide-border rounded-xl border border-border" data-testid="event-attendees">
           {e.attendees.map((a) => (
             <li key={a.studentId} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              <Link href={`${BASE}/students/${a.studentId}?tab=brief`} className="mr-auto font-medium hover:underline">
-                {a.name}
-              </Link>
+              <span className="mr-auto">
+                <Link href={`${BASE}/students/${a.studentId}?tab=brief`} className="font-medium hover:underline">
+                  {a.name}
+                </Link>
+                {a.billing && (
+                  <span className={cn('ml-2 text-xs', a.billing === 'no_package' || a.billing === 'decide' ? 'text-danger' : 'text-muted-foreground')} data-testid={`billing-${a.name}`}>
+                    {t(`event.billing.${a.billing}` as CabinetKey)}
+                  </span>
+                )}
+                {(marks[a.studentId] ?? (e.status === 'missed' ? 'absent' : undefined)) === 'absent' && (
+                  <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      className="size-3.5 accent-primary"
+                      checked={charges[a.studentId] ?? a.billing === 'charge'}
+                      onChange={(x) => setCharges({ ...charges, [a.studentId]: x.target.checked })}
+                      data-testid={`charge-${a.name}`}
+                    />
+                    {t('event.chargeMissed')}
+                  </label>
+                )}
+              </span>
               {(['present', 'absent', 'excused'] as Attendance[]).map((m) => (
                 <button
                   key={m}
@@ -344,7 +377,7 @@ function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDone: () =
           <FileText className="size-4" /> {e.lessonId ? t('event.openNotes') : t('event.writeNotes')}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t('event.moneyLater')}</p>
+      <p className="text-xs text-muted-foreground">{t('event.moneyHint')}</p>
 
       {moving && <MoveForm event={e} onDone={onDone} />}
 

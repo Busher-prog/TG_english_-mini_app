@@ -1,12 +1,14 @@
 'use client';
 
-import { CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
+import { AlertCircle, BadgeCheck, CalendarClock, CircleSlash, ClipboardCheck, Link2Off, MessageCircleQuestion, Pause, UserPlus, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useEvents, useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
+import { useBilling, useEvents, useGroups, useStudents, useTeacherAssignments, useTeacherThreads } from '@/client/teacher-hooks';
+import type { BillingRow } from '@/client/types';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, StatusBadge, byName, useFormat } from '@/components/cabinet/ui';
 import { useState } from 'react';
+import { HideMoneyToggle, useMoney } from '@/components/cabinet/money';
 import { Avatar, Empty, Loading, PageTitle, Panel, fullName, td, th } from '@/components/teacher/common';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,8 +16,6 @@ import { cn } from '@/lib/utils';
 /** Later-stage queues: shown so the teacher sees what is coming, without fake numbers. */
 const LATER: { key: CabinetKey; stage: string; group: 'learning' | 'money' }[] = [
   { key: 'overview.inactive', stage: 'T3', group: 'learning' },
-  { key: 'overview.claims', stage: 'T6', group: 'money' },
-  { key: 'overview.overdue', stage: 'T6', group: 'money' },
 ];
 
 function QueueItem({ icon: Icon, label, hint, value, href, tone }: { icon: LucideIcon; label: string; hint: string; value: number; href: string; tone: 'warning' | 'info' }) {
@@ -33,6 +33,22 @@ function QueueItem({ icon: Icon, label, hint, value, href, tone }: { icon: Lucid
   );
 }
 
+function PaymentCell({ rows, money, none }: { rows: BillingRow[]; money: ReturnType<typeof useMoney>; none: React.ReactNode }) {
+  const { t } = useCabinet();
+  const due = rows.filter((r) => r.dueMinor > 0);
+  if (!rows.some((r) => r.plan || r.chargedMinor)) return <>{none}</>;
+  if (!due.length) return <span className="text-success">{t('bill.paid')}</span>;
+  return (
+    <span className="flex flex-col">
+      {due.map((r) => (
+        <span key={r.currency} className={r.overdueMinor > 0 ? 'font-medium text-danger' : ''}>
+          {money(r.dueMinor, r.currency)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function OverviewPage() {
   const { t } = useCabinet();
   const fmt = useFormat();
@@ -45,6 +61,9 @@ export default function OverviewPage() {
     return { from: new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString(), to: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString() };
   });
   const today = useEvents(day);
+  const billing = useBilling();
+  const money = useMoney();
+  const overdueStudents = new Set((billing.data?.rows ?? []).filter((r) => r.overdueMinor > 0).map((r) => r.studentId)).size;
   const todayPlanned = (today.data ?? []).filter((e) => e.status !== 'cancelled');
 
   if (students.isPending) return <Loading rows={5} height="h-16" />;
@@ -78,6 +97,14 @@ export default function OverviewPage() {
             href={`${BASE}/calendar?view=day`}
           />
           <QueueItem icon={ClipboardCheck} tone="warning" label={t('overview.reviews')} hint={t('overview.reviewsHint')} value={toReview.data?.length ?? 0} href={`${BASE}/assignments?tab=review`} />
+        </div>
+        <h3 className="mt-5 mb-3 flex items-center justify-between text-sm font-semibold text-muted-foreground">
+          {t('overview.money')}
+          <HideMoneyToggle />
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <QueueItem icon={BadgeCheck} tone="warning" label={t('overview.claims')} hint={t('overview.claimsHint')} value={billing.data?.claims.length ?? 0} href={`${BASE}/payments`} />
+          <QueueItem icon={AlertCircle} tone="warning" label={t('overview.overdue')} hint={t('overview.overdueHint')} value={overdueStudents} href={`${BASE}/payments`} />
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {LATER.map((q) => (
@@ -143,7 +170,9 @@ export default function OverviewPage() {
                     <td className={td}>{none}</td>
                     <td className={td}>{none}</td>
                     <td className={td}>{none}</td>
-                    <td className={td}>{none}</td>
+                    <td className={td}>
+                      <PaymentCell rows={(billing.data?.rows ?? []).filter((r) => r.studentId === s.id)} money={money} none={none} />
+                    </td>
                     <td className={td}>
                       <StatusBadge status={s.status} />
                     </td>

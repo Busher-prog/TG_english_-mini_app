@@ -1,6 +1,7 @@
 import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as cards from './services/cards';
+import * as billing from './services/billing';
 import * as decks from './services/decks';
 import * as events from './services/events';
 import * as files from './services/files';
@@ -96,6 +97,22 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_files: (c) => files.createUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.body as never, c.now),
   post_files_id_complete: (c) => files.completeUpload(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id),
   get_files_id: (c) => files.fileUrl(c.sql, { role: 'teacher', teacherId: c.teacherId }, c.path.id, c.now),
+  get_teacher_billing: (c) => billing.billingSummary(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, currency: c.query.currency, groupId: c.query.groupId }, c.now),
+  get_teacher_students_id_billing: (c) => billing.studentBilling(c.sql, c.teacherId, c.path.id, c.now),
+  put_teacher_students_id_plan: (c) => billing.setPlan(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  get_teacher_payers: (c) => billing.listPayers(c.sql, c.teacherId),
+  post_teacher_payers: (c) => billing.createPayer(c.sql, c.teacherId, c.body as never, c.now),
+  put_teacher_payers_id: (c) => billing.updatePayer(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_payers_id_invite: (c) => billing.invitePayer(c.sql, c.teacherId, c.path.id, c.botUsername, c.now),
+  post_teacher_payers_id_remind: (c) => billing.remind(c.sql, c.teacherId, c.path.id, c.query.currency, c.now),
+  post_teacher_charges: (c) => billing.createCharge(c.sql, c.teacherId, c.body as never, c.now),
+  put_teacher_charges_id: (c) => billing.moveCharge(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_charges_id_void: (c) => billing.voidCharge(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_payments: (c) => billing.createPayment(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_payments_id_void: (c) => billing.voidPayment(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
+  post_teacher_packages: (c) => billing.createPackage(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_packages_id_close: (c) => billing.closePackage(c.sql, c.teacherId, c.path.id, c.now),
+  post_teacher_payment_claims_id_resolve: (c) => billing.resolveClaim(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   get_teacher_events: (c) => events.listEvents(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, studentId: c.query.studentId, groupId: c.query.groupId }, c.now),
   post_teacher_events: (c) => events.createEvent(c.sql, c.teacherId, c.body as never, c.now),
   get_teacher_events_id: (c) => events.getEvent(c.sql, c.teacherId, c.path.id, c.now),

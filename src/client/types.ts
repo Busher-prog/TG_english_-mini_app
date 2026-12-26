@@ -107,3 +107,27 @@ export interface CallArgs<K extends OperationId> {
 export interface ApiTransport {
   call<K extends OperationId>(op: K, args?: CallArgs<K>): Promise<ResponseBody<K>>;
 }
+export type Currency = Schemas['Currency'];
+export type PlanKind = Schemas['PlanKind'];
+export type MissedPolicy = Schemas['MissedPolicy'];
+export type Payer = Schemas['Payer'];
+export type PayerInput = Schemas['PayerInput'];
+export type PayerUpdate = Schemas['PayerUpdate'];
+export type BillingPlan = Schemas['BillingPlan'];
+export type PlanInput = Schemas['PlanInput'];
+export type ChargeStatus = Schemas['ChargeStatus'];
+export type Charge = Schemas['Charge'];
+export type ChargeInput = Schemas['ChargeInput'];
+export type Allocation = Schemas['Allocation'];
+export type Payment = Schemas['Payment'];
+export type PaymentInput = Schemas['PaymentInput'];
+export type Package = Schemas['Package'];
+export type PackageInput = Schemas['PackageInput'];
+export type Claim = Schemas['Claim'];
+export type ClaimResolve = Schemas['ClaimResolve'];
+export type Balance = Schemas['Balance'];
+export type Remindable = Schemas['Remindable'];
+export type StudentBilling = Schemas['StudentBilling'];
+export type BillingRow = Schemas['BillingRow'];
+export type CurrencyTotal = Schemas['CurrencyTotal'];
+export type BillingSummary = Schemas['BillingSummary'];
