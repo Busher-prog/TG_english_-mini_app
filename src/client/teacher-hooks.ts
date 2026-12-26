@@ -1,6 +1,6 @@
 'use client';
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { newId, teacherApi } from '.';
 import type { CallArgs, OperationId, QueryParams, ResponseBody } from './types';
 
@@ -29,6 +29,9 @@ export const tkeys = {
   reminderLog: ['t', 'reminder-log'] as const,
   reminderPreview: (rules: unknown) => ['t', 'reminder-preview', rules] as const,
   telegram: ['t', 'telegram'] as const,
+  tasks: ['t', 'tasks'] as const,
+  workspace: ['t', 'workspace'] as const,
+  monthly: (months: number) => ['t', 'monthly', months] as const,
   decks: (q: string) => ['t', 'decks', q] as const,
   deck: (id: string) => ['t', 'deck', id] as const,
   cards: (id: string, filter: string) => ['t', 'cards', id, filter] as const,
@@ -59,6 +62,25 @@ export function useNotes(id: string) {
 
 export function useStudentProgress(id: string, days: number) {
   return useQuery({ queryKey: tkeys.progress(id, days), queryFn: () => call('get_teacher_students_id_progress', { path: { id }, query: { days } }), placeholderData: keepPreviousData });
+}
+
+/** Practice of several students at once (the workspace widget); each answer is cached like the profile's. */
+export function useStudentsProgress(ids: string[], days: number) {
+  return useQueries({
+    queries: ids.map((id) => ({ queryKey: tkeys.progress(id, days), queryFn: () => call('get_teacher_students_id_progress', { path: { id }, query: { days } }) })),
+  });
+}
+
+export function useTasks() {
+  return useQuery({ queryKey: tkeys.tasks, queryFn: () => call('get_teacher_tasks') });
+}
+
+export function useWorkspace() {
+  return useQuery({ queryKey: tkeys.workspace, queryFn: () => call('get_teacher_workspace'), staleTime: 60_000 });
+}
+
+export function useMonthlyReceived(months = 12) {
+  return useQuery({ queryKey: tkeys.monthly(months), queryFn: () => call('get_teacher_billing_monthly', { query: { months } }) });
 }
 
 export function useStudentWords(id: string, query: QueryParams<'get_teacher_students_id_words'>, enabled = true) {

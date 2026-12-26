@@ -16,9 +16,11 @@ export function useAdminTheme() {
   return useContext(ThemeContext);
 }
 
+// The live cabinet (Lumy Teacher) is designed dark first: a teacher who never chose a theme gets dark.
+let themeFallback: Theme = 'auto';
 function readTheme(): Theme {
   const v = localStorage.getItem(THEME_KEY);
-  return v === 'light' || v === 'dark' ? v : 'auto';
+  return v === 'light' || v === 'dark' || v === 'auto' ? v : themeFallback;
 }
 
 const themeListeners = new Set<() => void>();
@@ -29,7 +31,10 @@ const subscribeTheme = (cb: () => void) => {
 
 export function TeacherProvider({ children, mode = 'demo' }: { children: ReactNode; mode?: TeacherMode }) {
   // Set before the first query runs, so the cabinet never touches the demo data and vice versa.
-  useState(() => setTeacherMode(mode));
+  useState(() => {
+    setTeacherMode(mode);
+    themeFallback = mode === 'live' ? 'dark' : 'auto';
+  });
   const [client] = useState(
     () =>
       new QueryClient({
@@ -57,6 +62,12 @@ export function TeacherProvider({ children, mode = 'demo' }: { children: ReactNo
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, [theme]);
+
+  useEffect(() => {
+    if (mode !== 'live') return;
+    document.documentElement.classList.add('lumy');
+    return () => document.documentElement.classList.remove('lumy');
+  }, [mode]);
 
   useEffect(() => {
     setTeacherMode(mode);

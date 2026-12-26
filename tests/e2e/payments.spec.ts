@@ -61,12 +61,29 @@ test('tariff → charged lessons → partial payment → reminder text → paren
 
   // The payments page: per currency, the row, then hidden amounts.
   await page.goto('/teacher/payments');
-  await expect(page.getByTestId('totals')).toContainText('EUR');
+  await expect(page.getByTestId('totals')).toContainText('€');
   const row = page.getByTestId('bill-row').filter({ hasText: 'Оля' });
   await expect(row).toContainText('Ирина');
   await expect(row).toContainText(/60\s€/);
   await page.getByTestId('hide-money').click();
   await expect(row).not.toContainText('€');
   await expect(row).toContainText('•••');
+  await expect(page.getByTestId('totals')).not.toContainText('€');
   await page.getByTestId('hide-money').click();
+
+  // A figure filters the table, a second click clears the filter.
+  await page.getByTestId('metric-claims').click();
+  await expect(page.getByTestId('metric-claims')).toHaveAttribute('aria-pressed', 'true');
+  await expect(row).toHaveCount(0);
+  await page.getByTestId('metric-claims').click();
+  await expect(row).toBeVisible();
+  await page.getByTestId('metric-received').click();
+  await expect(row).toBeVisible();
+  await page.getByTestId('metric-received').click();
+
+  // The row opens its details on the side: history and payment in one place.
+  await row.getByTestId('row-open').click();
+  await expect(page.getByTestId('bill-drawer').getByTestId('student-billing')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('bill-drawer')).toHaveCount(0);
 });

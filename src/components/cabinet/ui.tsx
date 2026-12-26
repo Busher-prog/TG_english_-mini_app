@@ -2,6 +2,7 @@
 
 import { AlertCircle, Clock, ExternalLink, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
 import { isApiError } from '@/client';
 import type { Student, StudentStatus } from '@/client/types';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +36,8 @@ export function useFormat() {
     time: (iso: string) => new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)),
     /** «пн, 22 мар.»: a day heading in the calendar. */
     day: (d: Date) => new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'short' }).format(d),
-    month: (d: Date) => new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(d),
+    // «декабрь 2026», without the trailing «г.» that Russian adds.
+    month: (d: Date) => new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(d).replace(/\s?г\.$/, ''),
   };
 }
 
@@ -95,5 +97,15 @@ export function SoonPage({ title, text, stage, icon: Icon, demoHref }: { title: 
         )}
       </div>
     </>
+  );
+}
+
+const noSubscribe = () => () => {};
+/** True in the browser, false while the server renders: dates and time zones are the browser's, so pages built on them wait. */
+export function useInBrowser() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
   );
 }
