@@ -4,6 +4,7 @@ import { deliverDue, planReminders } from '@/server/outbox';
 import { openDueSendings } from '@/server/services/decks';
 import { extendSeries } from '@/server/services/events';
 import { monthlyCharges } from '@/server/services/billing';
+import { planPaymentReminders } from '@/server/services/reminders';
 import { cleanupFiles } from '@/server/services/files';
 import { getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
@@ -33,6 +34,8 @@ async function tick(request: NextRequest) {
   const plannedLessons = await tx((sql) => extendSeries(sql, now));
   // Monthly tariffs: one charge per month on the tariff's day.
   const charged = await tx((sql) => monthlyCharges(sql, now));
+  // Automatic payment reminders: today's steps, after the charges above.
+  const reminded = await tx((sql) => planPaymentReminders(sql, now));
   const base = appUrl(request.nextUrl.origin);
   const bot = getBot();
   const total = { sent: 0, skipped: 0, failed: 0, postponed: 0 };
@@ -42,7 +45,7 @@ async function tick(request: NextRequest) {
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += r[k];
     if (r.sent + r.skipped + r.failed + r.postponed < 25) break;
   }
-  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, reminded, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export const GET = tick;

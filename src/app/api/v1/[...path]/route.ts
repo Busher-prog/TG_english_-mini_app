@@ -51,13 +51,14 @@ const NOTIFYING: ReadonlySet<OperationId> = new Set([
   'post_teacher_works',
   'post_teacher_payers_id_remind',
   'post_teacher_payment_claims_id_resolve',
+  'post_teacher_reminders_test',
   'post_teacher_assignments',
   'put_teacher_submissions_id_review',
   'post_assignments_id_submissions',
 ]);
 
 /** POST only because of a large body: they write nothing, so no Idempotency-Key. */
-const READS: ReadonlySet<OperationId> = new Set(['post_teacher_decks_id_preview']);
+const READS: ReadonlySet<OperationId> = new Set(['post_teacher_decks_id_preview', 'post_teacher_reminders_preview']);
 
 /** Writes that are safe to repeat on their own, so they need no Idempotency-Key. */
 const REPEATABLE: ReadonlySet<OperationId> = new Set(['post_assignments_id_open']);

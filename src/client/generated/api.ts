@@ -1303,6 +1303,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/reminders/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_reminders_rules"];
+        /** @description Saves the scenario. Already queued messages are checked again before sending. */
+        put: operations["put_teacher_reminders_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/reminders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The next sends (up to 60 days, default 14) with these rules, saved or not. Writes nothing. */
+        post: operations["post_teacher_reminders_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/reminders/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_reminders_log"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/reminders/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends the message to the teacher’s own Telegram. */
+        post: operations["post_teacher_reminders_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks a CSV file: column mapping, duplicates, problem rows. Nothing changes until commit. */
+        post: operations["post_teacher_imports_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Creates students, tariffs, opening balances and packages. A repeated import adds nothing twice. Sends no messages. */
+        post: operations["post_teacher_imports_id_commit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/exports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_teacher_exports_kind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2432,6 +2549,11 @@ export interface components {
             paidOn?: string;
             /** @enum {string} */
             method?: "transfer" | "card" | "cash" | "other";
+            /**
+             * Format: date
+             * @description Reject: the next due date agreed with the payer for the open charges of the claim.
+             */
+            dueOn?: string;
         };
         Balance: {
             currency: components["schemas"]["Currency"];
@@ -2529,6 +2651,13 @@ export interface components {
             /** Format: date-time */
             lastReminderAt?: string;
             claims: number;
+            /**
+             * Format: date
+             * @description The next automatic reminder, when reminders are on.
+             */
+            nextReminderOn?: string;
+            /** @description The last step of the scenario went out and it is still not paid: the teacher decides. */
+            escalated?: boolean;
         };
         CurrencyTotal: {
             currency: components["schemas"]["Currency"];
@@ -2553,6 +2682,174 @@ export interface components {
             totals: components["schemas"]["CurrencyTotal"][];
             rows: components["schemas"]["BillingRow"][];
             claims: components["schemas"]["Claim"][];
+        };
+        ReminderRules: {
+            /** @description Automatic reminders. Off until the teacher turns them on after the preview. */
+            enabled: boolean;
+            /** @description Days relative to the due date, -14…30, at most 5: default -2, 0, 3. After the last one the teacher decides. */
+            offsets: number[];
+            /** @description Payer’s local time of sending, outside quiet hours. Default 10:00. */
+            sendAt: string;
+            quietFrom: string;
+            quietTo: string;
+            /** @description Tell the payer when one lesson is left and when the package is used up, unless the renewal is paid. */
+            packageNotices: boolean;
+            /** @description The teacher’s own text per language, up to 1000 characters, with {{name}}, {{balance}}, {{currency}}, {{dueDate}}, {{period}}. Empty: the standard text. */
+            templates: {
+                ru?: string;
+                uk?: string;
+                en?: string;
+            };
+            /** @description Students whose payers get no automatic reminders. */
+            excludedStudentIds: string[];
+        };
+        /**
+         * @description Why it will not be sent: no confirmed Telegram (copy the text), messages paused, or a financial message already went out that day.
+         * @enum {string}
+         */
+        ReminderBlock: "not_linked" | "paused" | "daily_limit";
+        ReminderItem: {
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            sendAt: string;
+            /** Format: uuid */
+            payerId: string;
+            payerName: string;
+            students: string[];
+            currency: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor: number;
+            /** @enum {string} */
+            kind: "auto" | "package";
+            /** @description The offset this message is for. */
+            step?: number;
+            /** @description The last step: afterwards the teacher is asked. */
+            final: boolean;
+            text: string;
+            blocked?: components["schemas"]["ReminderBlock"];
+        };
+        ReminderPreview: {
+            items: components["schemas"]["ReminderItem"][];
+        };
+        ReminderLogItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /**
+             * @description unknown — Telegram did not answer, so it may or may not have arrived; it is not repeated by itself.
+             * @enum {string}
+             */
+            state: "planned" | "sent" | "cancelled" | "failed" | "unknown";
+            reason?: string;
+            /** Format: uuid */
+            payerId: string;
+            payerName: string;
+            /** @enum {string} */
+            kind: "manual" | "auto" | "package" | "rejection";
+            step?: number;
+            currency?: components["schemas"]["Currency"];
+            /**
+             * Format: int64
+             * @description Whole minor units (cents, kopiykas).
+             */
+            amountMinor?: number;
+        };
+        /** @description Without a payer: a sample with made-up data. */
+        ReminderTest: {
+            /** Format: uuid */
+            payerId?: string;
+            currency?: components["schemas"]["Currency"];
+        };
+        ReminderTestResult: {
+            ok: boolean;
+            /** @enum {string} */
+            reason?: "teacher_not_linked";
+            text: string;
+        };
+        /** @enum {string} */
+        ImportField: "name" | "group" | "currency" | "plan" | "price" | "packageSize" | "paidLessons" | "usedLessons" | "debt" | "dueOn" | "payer";
+        ImportInput: {
+            /** @description The file text, up to 1 MB and 1000 rows; comma, semicolon or tab. */
+            csv: string;
+            filename?: string;
+            /** @description Field → column index. Omitted: guessed from the headers. */
+            mapping?: {
+                [key: string]: number;
+            };
+            timezone?: string;
+        };
+        ImportRow: {
+            line: number;
+            values: {
+                [key: string]: string;
+            };
+            /**
+             * @description new — a new student; attach — balances for an existing student with this name; skip — imported before; duplicate — repeats a row above; error — see problems.
+             * @enum {string}
+             */
+            action: "new" | "attach" | "skip" | "duplicate" | "error";
+            /** Format: uuid */
+            studentId?: string;
+            problems: string[];
+        };
+        ImportPreview: {
+            /** Format: uuid */
+            id: string;
+            headers: string[];
+            mapping: {
+                [key: string]: number;
+            };
+            rows: components["schemas"]["ImportRow"][];
+            counts: {
+                [key: string]: number;
+            };
+        };
+        ImportReport: {
+            /** Format: uuid */
+            id: string;
+            created: number;
+            attached: number;
+            skipped: number;
+            errors: number;
+            charges: number;
+            packages: number;
+            plans: number;
+        };
+        CsvExport: {
+            filename: string;
+            csv: string;
+        };
+        ImportCommit: {
+            /** @description Time zone for new students (default Europe/Kyiv). */
+            timezone?: string;
+        };
+        /** @description Fields left out keep their saved value. */
+        ReminderRulesInput: {
+            /** @description Automatic reminders. Off until the teacher turns them on after the preview. */
+            enabled?: boolean;
+            /** @description Days relative to the due date, -14…30, at most 5: default -2, 0, 3. After the last one the teacher decides. */
+            offsets?: number[];
+            /** @description Payer’s local time of sending, outside quiet hours. Default 10:00. */
+            sendAt?: string;
+            quietFrom?: string;
+            quietTo?: string;
+            /** @description Tell the payer when one lesson is left and when the package is used up, unless the renewal is paid. */
+            packageNotices?: boolean;
+            /** @description The teacher’s own text per language, up to 1000 characters, with {{name}}, {{balance}}, {{currency}}, {{dueDate}}, {{period}}. Empty: the standard text. */
+            templates?: {
+                ru?: string;
+                uk?: string;
+                en?: string;
+            };
+            /** @description Students whose payers get no automatic reminders. */
+            excludedStudentIds?: string[];
         };
     };
     responses: never;
@@ -5944,6 +6241,274 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Claim"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_reminders_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderRules"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_teacher_reminders_rules: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderRules"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_reminders_preview: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderRulesInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderPreview"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_reminders_log: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderLogItem"][];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_reminders_test: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderTest"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderTestResult"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_imports_preview: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_imports_id_commit: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImportCommit"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_exports_kind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "students" | "progress" | "payments";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CsvExport"];
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */

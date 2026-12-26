@@ -2,7 +2,7 @@
 
 import { Copy, Link2, Package as PackageIcon, Pause, Play, Plus, Wallet } from 'lucide-react';
 import { useState } from 'react';
-import { useStudentBilling, useTeacherWrite } from '@/client/teacher-hooks';
+import { useReminderRules, useStudentBilling, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Charge, Claim, Currency } from '@/client/types';
 import { useToast } from '@/components/student/toast';
 import { Empty, Loading, Panel, td, th } from '@/components/teacher/common';
@@ -30,6 +30,9 @@ export function StudentBillingTab({ studentId, name }: { studentId: string; name
   const b = useStudentBilling(studentId);
   const invite = useTeacherWrite('post_teacher_payers_id_invite');
   const pause = useTeacherWrite('put_teacher_payers_id');
+  const rules = useReminderRules();
+  const saveRules = useTeacherWrite('put_teacher_reminders_rules');
+  const excluded = rules.data?.excludedStudentIds.includes(studentId) ?? false;
   const [plan, setPlan] = useState(false);
   const [pay, setPay] = useState<{ currency: Currency; due: number; refund?: boolean; chargeIds?: string[] } | null>(null);
   const [pkg, setPkg] = useState(false);
@@ -111,6 +114,22 @@ export function StudentBillingTab({ studentId, name }: { studentId: string; name
                 {d.payer.paused && <Badge variant="warning">{t('payer.paused')}</Badge>}
               </p>
               {d.lastReminderAt && <p className="text-xs text-muted-foreground">{t('payer.lastReminder', { date: fmt.dateTime(d.lastReminderAt) })}</p>}
+              {rules.data && (
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={!excluded}
+                    disabled={saveRules.isPending}
+                    data-testid="auto-reminders"
+                    onChange={(e) => {
+                      const ids = rules.data!.excludedStudentIds.filter((x) => x !== studentId);
+                      saveRules.mutate({ body: { excludedStudentIds: e.target.checked ? ids : [...ids, studentId] } }, { onError: (err) => toast(errorText(err), 'error') });
+                    }}
+                  />
+                  {rules.data.enabled ? t('payer.auto') : t('payer.autoOff')}
+                </label>
+              )}
               <div className="flex flex-wrap gap-2">
                 {d.payer.kind === 'parent' && !d.payer.linked && (
                   <Button

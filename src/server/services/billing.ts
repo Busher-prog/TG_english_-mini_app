@@ -21,12 +21,13 @@ import type {
   Remindable,
   StudentBilling,
 } from '@/client/types';
-import { addDays, isValidTimeZone, localDate, localTime, zonedInstant } from '@/domain/time';
+import { addDays, inQuietHours, isValidTimeZone, localDate, localTime, zonedInstant } from '@/domain/time';
 import type { Sql } from '../db';
 import { fail } from '../errors';
 import { enqueue } from '../outbox';
-import { botLocale, texts } from '../telegram/texts';
+import { botLocale } from '../telegram/texts';
 import { nameOf } from './decks';
+import { DEFAULT_RULES, formatMoney, loadRules, paymentText, type DueCharge } from './reminder-text';
 import { getStudent, hashToken, UUID } from './students';
 
 /**
@@ -41,15 +42,12 @@ export const CURRENCIES: readonly Currency[] = ['EUR', 'UAH', 'USD'];
 const METHODS = ['transfer', 'card', 'cash', 'other'] as const;
 const MAX_MINOR = 100_000_000;
 const PAYER_LINK_TTL_MS = 7 * 86_400_000;
-const REQUEST_TTL_MS = 14 * 86_400_000;
+export const REQUEST_TTL_MS = 14 * 86_400_000;
 export const PAYER_LINK_PREFIX = 'pay_';
 /** Financial messages: 10:00 local by default, never 21:00–09:00. */
-const SEND_AT = '10:00';
-const QUIET_FROM = '21:00';
-const QUIET_TO = '09:00';
 
-const isCurrency = (v: unknown): v is Currency => CURRENCIES.includes(v as Currency);
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isCurrency = (v: unknown): v is Currency => CURRENCIES.includes(v as Currency);
+export const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const id404 = (v: unknown, what: string): string => {
   if (typeof v !== 'string' || !UUID.test(v)) throw fail(404, 'NOT_FOUND', `${what} not found`);
   return v;
@@ -74,7 +72,7 @@ const day = (d: Date | string) => (typeof d === 'string' ? d : d.toISOString().s
 
 // --- Payers ------------------------------------------------------------------------------------
 
-interface PayerRow {
+export interface PayerRow {
   id: string;
   teacher_id: string;
   kind: 'parent' | 'student';
@@ -96,7 +94,7 @@ const PAYER = `
     FROM learning.payers p LEFT JOIN learning.students s ON s.id = p.student_id`;
 
 /** The Telegram chat for financial messages: the parent's own, or the paying student's. */
-const chatOf = (p: PayerRow) => (p.kind === 'parent' ? p.telegram_id : p.student_telegram_id);
+export const chatOf = (p: PayerRow) => (p.kind === 'parent' ? p.telegram_id : p.student_telegram_id);
 
 function toPayer(r: PayerRow): Payer {
   return {
@@ -112,12 +110,17 @@ function toPayer(r: PayerRow): Payer {
   };
 }
 
-async function payerRow(sql: Sql, teacherId: string, id: unknown, lock = false): Promise<PayerRow> {
+export async function payerRow(sql: Sql, teacherId: string, id: unknown, lock = false): Promise<PayerRow> {
   const pid = id404(id, 'Payer');
   if (lock) await sql.query('SELECT 1 FROM learning.payers WHERE id = $1 AND teacher_id = $2 FOR UPDATE', [pid, teacherId]);
   const { rows } = await sql.query<PayerRow>(`${PAYER} WHERE p.id = $1 AND p.teacher_id = $2`, [pid, teacherId]);
   if (!rows[0]) throw fail(404, 'NOT_FOUND', 'Payer not found');
   return rows[0];
+}
+
+export async function payerRows(sql: Sql, teacherId: string): Promise<PayerRow[]> {
+  const { rows } = await sql.query<PayerRow>(`${PAYER} WHERE p.teacher_id = $1 ORDER BY p.kind, p.name, p.id`, [teacherId]);
+  return rows;
 }
 
 export async function listPayers(sql: Sql, teacherId: string): Promise<Payer[]> {
@@ -938,68 +941,56 @@ export async function billingSummary(sql: Sql, teacherId: string, q: { from?: st
 
 // --- «Напомнить» and «Я оплатил» ----------------------------------------------------------------
 
-/** The time a financial message may go out: 10:00 local if now is in 21:00–09:00. */
-export function payerSendTime(now: Date, timezone: string): Date {
-  const t = localTime(now, timezone);
-  if (t >= QUIET_TO && t < QUIET_FROM) return now;
-  const d = localDate(now, timezone);
-  return zonedInstant(t >= QUIET_FROM ? addDays(d, 1) : d, SEND_AT, timezone);
+export interface SendWindow {
+  sendAt: string;
+  quietFrom: string;
+  quietTo: string;
 }
 
-interface DueCharge {
-  id: string;
-  student_id: string;
-  due: string;
-  due_on: string;
-  period: string | null;
-  kind: string;
-  profile: { firstName: string; lastName?: string };
+/** The time a financial message may go out: now, unless it is the payer's quiet hours; then the next send time. */
+export function payerSendTime(now: Date, timezone: string, w: SendWindow = DEFAULT_RULES): Date {
+  if (!inQuietHours(localTime(now, timezone), w.quietFrom, w.quietTo)) return now;
+  const d = localDate(now, timezone);
+  const today = zonedInstant(d, w.sendAt, timezone);
+  return today > now ? today : zonedInstant(addDays(d, 1), w.sendAt, timezone);
 }
-async function dueCharges(sql: Sql, payerId: string, currency: Currency, ids?: string[]): Promise<DueCharge[]> {
+
+/** Open charges of a payer in one currency. `auto` leaves out archived students and students without automatic reminders. */
+export async function dueCharges(sql: Sql, payerId: string, currency: Currency, ids?: string[], auto = false): Promise<DueCharge[]> {
   const { rows } = await sql.query<DueCharge>(
     `SELECT c.id, c.student_id, to_char(c.due_on, 'YYYY-MM-DD') AS due_on, c.period, c.kind, s.profile,
             c.amount_minor - COALESCE((SELECT sum(a.amount_minor) FROM learning.payment_allocations a WHERE a.charge_id = c.id), 0) AS due
        FROM learning.charges c JOIN learning.students s ON s.id = c.student_id
       WHERE c.payer_id = $1 AND c.currency = $2 AND c.voided_at IS NULL AND ($3::uuid[] IS NULL OR c.id = ANY($3::uuid[]))
+        AND (NOT $4 OR (s.archived_at IS NULL AND NOT EXISTS (SELECT 1 FROM learning.reminder_exclusions x WHERE x.student_id = c.student_id)))
       ORDER BY c.due_on, c.created_at`,
-    [payerId, currency, ids ?? null],
+    [payerId, currency, ids ?? null, auto],
   );
   return rows.filter((r) => Number(r.due) > 0);
 }
 
-export function formatMoney(minor: number, currency: Currency): string {
-  return `${(minor / 100).toFixed(minor % 100 === 0 ? 0 : 2)} ${currency}`;
-}
-
-/** The reminder text, per child (children and currencies are never mixed in one sum). */
-export function reminderText(locale: 'ru' | 'uk' | 'en', due: DueCharge[], currency: Currency): string {
-  const t = texts(botLocale(locale));
-  const byChild = new Map<string, { name: string; sum: number; dueOn: string }>();
-  for (const c of due) {
-    const x = byChild.get(c.student_id) ?? { name: c.profile.firstName, sum: 0, dueOn: c.due_on };
-    x.sum += Number(c.due);
-    if (c.due_on < x.dueOn) x.dueOn = c.due_on;
-    byChild.set(c.student_id, x);
-  }
-  const lines = [...byChild.values()].map((x) => t.payLine(x.name, formatMoney(x.sum, currency), x.dueOn));
-  return `${t.payGreeting}\n${lines.join('\n')}\n${t.payAsk}`;
-}
-
 async function remindable(sql: Sql, teacherId: string, payerId: string, currency: Currency, now: Date): Promise<Remindable> {
   const p = await payerRow(sql, teacherId, payerId);
+  const rules = await loadRules(sql, teacherId);
   const due = await dueCharges(sql, p.id, currency);
-  const text = due.length ? reminderText(p.locale, due, currency) : undefined;
+  const text = due.length ? paymentText(p.locale, due, currency, rules.templates[p.locale]) : undefined;
   const base = text ? { text } : {};
   if (!due.length) return { ok: false, reason: 'nothing_due' };
   if (!chatOf(p)) return { ok: false, reason: 'not_linked', ...base };
   if (p.paused_at) return { ok: false, reason: 'paused', ...base };
-  const today = localDate(now, p.timezone);
-  const { rows } = await sql.query<{ at: Date; sent_at: Date | null }>(
-    `SELECT run_at AS at, sent_at FROM learning.outbox WHERE payer_id = $1 AND skipped IS NULL AND (sent_at IS NULL OR sent_at > $2) ORDER BY run_at DESC LIMIT 5`,
-    [p.id, new Date(now.getTime() - 2 * 86_400_000)],
-  );
-  if (rows.some((r) => !r.sent_at || localDate(r.sent_at, p.timezone) === today)) return { ok: false, reason: 'already_today', ...base };
+  if (await messagedToday(sql, p.id, p.timezone, now)) return { ok: false, reason: 'already_today', ...base };
   return { ok: true, ...base };
+}
+
+/** At most one financial message a day by the payer's own date: a queued one or one sent today. */
+export async function messagedToday(sql: Sql, payerId: string, timezone: string, now: Date): Promise<boolean> {
+  const today = localDate(now, timezone);
+  const { rows } = await sql.query<{ at: Date; sent_at: Date | null }>(
+    `SELECT run_at AS at, sent_at FROM learning.outbox
+      WHERE payer_id = $1 AND (skipped IS NULL OR skipped LIKE 'unknown%') AND (sent_at IS NULL OR sent_at > $2) ORDER BY run_at DESC LIMIT 5`,
+    [payerId, new Date(now.getTime() - 2 * 86_400_000)],
+  );
+  return rows.some((r) => (!r.sent_at && localDate(r.at, timezone) <= today) || (r.sent_at && localDate(r.sent_at, timezone) === today));
 }
 
 /** «Напомнить»: one message with the amount due and «Я оплатил». Checked again right before sending. */
@@ -1015,27 +1006,8 @@ export async function remind(sql: Sql, teacherId: string, payerId: unknown, curr
     `INSERT INTO learning.payment_requests(teacher_id, payer_id, currency, charge_ids, amount_minor, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [teacherId, p.id, cur, due.map((c) => c.id), total, now, new Date(now.getTime() + REQUEST_TTL_MS)],
   );
-  await enqueue(sql, { payerId: p.id }, `pay/${rows[0]!.id}`, { kind: 'pay', requestId: rows[0]!.id }, payerSendTime(now, p.timezone));
+  await enqueue(sql, { payerId: p.id }, `pay/${rows[0]!.id}`, { kind: 'pay', requestId: rows[0]!.id }, payerSendTime(now, p.timezone, await loadRules(sql, teacherId)));
   return check;
-}
-
-/** What a reminder asks for at the moment it is sent; null when nothing is due any more. */
-export async function requestForSending(sql: Sql, requestId: string): Promise<{ chatId: string; text: string; locale: 'ru' | 'uk' | 'en'; timezone: string } | { skip: string }> {
-  const { rows } = await sql.query<{ payer_id: string; teacher_id: string; currency: Currency; charge_ids: string[]; expires_at: Date }>(
-    'SELECT payer_id, teacher_id, currency, charge_ids, expires_at FROM learning.payment_requests WHERE id = $1',
-    [requestId],
-  );
-  const r = rows[0];
-  if (!r) return { skip: 'request gone' };
-  const p = await payerRow(sql, r.teacher_id, r.payer_id);
-  const chat = chatOf(p);
-  if (!chat) return { skip: 'not linked' };
-  if (p.paused_at) return { skip: 'paused' };
-  const claim = await sql.query(`SELECT 1 FROM learning.payment_claims WHERE payer_id = $1 AND status = 'pending' AND charge_ids && $2::uuid[]`, [p.id, r.charge_ids]);
-  if (claim.rowCount) return { skip: 'claim pending' };
-  const due = await dueCharges(sql, p.id, r.currency, r.charge_ids);
-  if (!due.length) return { skip: 'paid' };
-  return { chatId: chat, text: reminderText(p.locale, due, r.currency), locale: p.locale, timezone: p.timezone };
 }
 
 /** The payer's Telegram account pressed «Я оплатил». A repeated press makes no second claim. */
@@ -1077,6 +1049,11 @@ export async function resolveClaim(sql: Sql, teacherId: string, id: unknown, bod
   if (c.status !== 'pending') throw fail(409, 'RESOLVED', 'This claim was already resolved');
   if (body?.decision === 'reject') {
     const reason = text(body.reason, 300, 'Reason', true);
+    if (body.dueOn !== undefined) {
+      // «следующий срок согласуй в интерфейсе»: the open charges of the claim get the agreed date.
+      const open = await dueCharges(sql, c.payer_id, c.currency, c.charge_ids);
+      for (const ch of open) await moveCharge(sql, teacherId, ch.id, { dueOn: body.dueOn }, now);
+    }
     await sql.query(`UPDATE learning.payment_claims SET status = 'rejected', reason = $2, resolved_at = $3, resolved_by = $4 WHERE id = $1`, [c.id, reason, now, teacherId]);
     await enqueue(sql, { payerId: c.payer_id }, `claim-rejected/${c.id}`, { kind: 'claim_rejected', claimId: c.id }, now);
   } else if (body?.decision === 'confirm') {
@@ -1132,3 +1109,4 @@ export async function bindPayer(sql: Sql, token: string, telegramId: number, now
 }
 
 export { day as isoDay };
+export { formatMoney };

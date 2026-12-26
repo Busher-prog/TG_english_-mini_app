@@ -5,7 +5,8 @@ import { DEFAULT_SETTINGS } from '@/domain/profile';
 import { tx, type Sql } from './db';
 import { TelegramError, type Bot } from './telegram/api';
 import { botLocale, texts } from './telegram/texts';
-import { claimForSending, formatMoney, payerSendTime, requestForSending } from './services/billing';
+import { claimForSending, formatMoney, payerSendTime } from './services/billing';
+import { overdueForSending, requestForSending } from './services/reminders';
 
 /**
  * Notification queue (TECH_SPEC «Планировщик»). Events are written in the same transaction as the
@@ -35,8 +36,12 @@ export type OutboxEvent =
   | { kind: 'submission'; assignmentId: string; submissionId: string }
   /** To a payer: what is due, with «Я оплатил». Amount and recipient are checked again when sending. */
   | { kind: 'pay'; requestId: string }
-  /** To the teacher: a payer pressed «Я оплатил». */
-  | { kind: 'claim'; claimId: string }
+  /** To the teacher: a payer pressed «Я оплатил» (stale: still undecided after 48 hours). */
+  | { kind: 'claim'; claimId: string; stale?: boolean }
+  /** To the teacher: the last automatic reminder went out and the charges are still unpaid. */
+  | { kind: 'overdue'; requestId: string }
+  /** To the teacher: a test of the payer's message, to their own chat. */
+  | { kind: 'test'; text: string }
   /** To the payer: the teacher did not find the transfer (with the teacher's reason). */
   | { kind: 'claim_rejected'; claimId: string };
 
@@ -97,12 +102,17 @@ export async function deliverDue(pool: pg.Pool, bot: Bot | null, now: Date, appU
 
   for (const row of rows) {
     let plan: Plan;
+    let calling = false;
     try {
       plan = await compose(pool, row, now, appUrl);
+      calling = 'send' in plan;
       if ('send' in plan) await bot.call('sendMessage', plan.send);
     } catch (e) {
       if (e instanceof TelegramError && e.permanent) {
         plan = { skip: `telegram: ${e.description}`.slice(0, 200) };
+      } else if (row.event.kind === 'pay' && calling && !(e instanceof TelegramError)) {
+        // No answer from Telegram: the message may have arrived. Money reminders are not repeated blindly.
+        plan = { skip: `unknown: ${(e instanceof Error ? e.message : String(e)).slice(0, 180)}` };
       } else {
         const attempts = row.attempts + 1;
         const wait = (e instanceof TelegramError && e.retryAfter ? e.retryAfter / 60 : 0) || BACKOFF_MIN[Math.min(attempts - 1, BACKOFF_MIN.length - 1)]!;
@@ -149,7 +159,9 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
   const e = row.event;
   if (e.kind === 'question') return composeQuestion(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'submission') return composeSubmission(pool, row.teacher_id, e, appUrl);
-  if (e.kind === 'pay') return composePay(pool, e, now);
+  if (e.kind === 'pay') return composePay(pool, e, now, row.id);
+  if (e.kind === 'overdue') return composeOverdue(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'test') return composeTest(pool, row.teacher_id, e);
   if (e.kind === 'claim') return composeClaim(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'claim_rejected') return composeClaimRejected(pool, e, now);
 
@@ -270,13 +282,33 @@ async function composeSubmission(pool: pg.Pool, teacherId: string | null, e: Ext
  * A financial message to a payer (TEACHER_SPEC §8): only to a linked private chat, never to a child
  * whose payer is a parent, at most one a day, out of quiet hours, and only if money is still due.
  */
-async function composePay(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'pay' }>, now: Date): Promise<Plan> {
-  const r = await requestForSending(pool, e.requestId);
+async function composePay(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'pay' }>, now: Date, outboxId: string): Promise<Plan> {
+  const r = await requestForSending(pool, e.requestId, outboxId, now);
   if ('skip' in r) return r;
-  const at = payerSendTime(now, r.timezone);
+  const at = payerSendTime(now, r.timezone, r.window);
   if (at > now) return { later: at };
   const t = texts(botLocale(r.locale));
-  return { send: { chat_id: r.chatId, text: r.text, reply_markup: { inline_keyboard: [[{ text: t.paidButton, callback_data: `pc:${e.requestId}` }]] } } };
+  return { send: { chat_id: r.chatId, text: r.text, reply_markup: { inline_keyboard: r.button ? [[{ text: t.paidButton, callback_data: `pc:${e.requestId}` }]] : [] } } };
+}
+
+async function teacherChat(pool: pg.Pool, teacherId: string | null) {
+  const { rows } = await pool.query<{ telegram_id: string | null; bot_locale: string }>('SELECT telegram_id, bot_locale FROM learning.teachers WHERE id = $1', [teacherId]);
+  return rows[0]?.telegram_id ? { chat: rows[0].telegram_id, t: texts(botLocale(rows[0].bot_locale)) } : null;
+}
+
+async function composeOverdue(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'overdue' }>, appUrl: string): Promise<Plan> {
+  const o = await overdueForSending(pool, e.requestId);
+  if (!o || o.teacherId !== teacherId) return { skip: 'paid' };
+  const to = await teacherChat(pool, teacherId);
+  if (!to) return { skip: 'teacher not linked' };
+  const keyboard = appUrl.startsWith('https://') ? [[{ text: to.t.claimButton, url: `${appUrl}/teacher/payments` }]] : [];
+  return { send: { chat_id: to.chat, text: to.t.overdueToTeacher(o.payer, o.amount, o.students), reply_markup: { inline_keyboard: keyboard } } };
+}
+
+async function composeTest(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'test' }>): Promise<Plan> {
+  const to = await teacherChat(pool, teacherId);
+  if (!to) return { skip: 'teacher not linked' };
+  return { send: { chat_id: to.chat, text: `${to.t.testPrefix}\n\n${e.text}`, reply_markup: { inline_keyboard: [[{ text: to.t.paidButton, callback_data: 'pc:test' }]] } } };
 }
 
 async function composeClaim(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'claim' }>, appUrl: string): Promise<Plan> {
@@ -289,7 +321,8 @@ async function composeClaim(pool: pg.Pool, teacherId: string | null, e: Extract<
   const t = texts(botLocale(teacher.bot_locale));
   const names = c.students.map((s) => s.profile.firstName).join(', ');
   const keyboard = appUrl.startsWith('https://') ? [[{ text: t.claimButton, url: `${appUrl}/teacher/payments` }]] : [];
-  return { send: { chat_id: teacher.telegram_id, text: t.claimToTeacher(c.payer_name, formatMoney(Number(c.amount_minor), c.currency), names), reply_markup: { inline_keyboard: keyboard } } };
+  const line = (e.stale ? t.claimStale : t.claimToTeacher)(c.payer_name, formatMoney(Number(c.amount_minor), c.currency), names);
+  return { send: { chat_id: teacher.telegram_id, text: line, reply_markup: { inline_keyboard: keyboard } } };
 }
 
 async function composeClaimRejected(pool: pg.Pool, e: Extract<OutboxEvent, { kind: 'claim_rejected' }>, now: Date): Promise<Plan> {

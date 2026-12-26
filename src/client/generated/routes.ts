@@ -100,6 +100,14 @@ export const routes = {
   post_teacher_packages: { method: 'POST', path: '/teacher/packages', role: 'teacher' },
   post_teacher_packages_id_close: { method: 'POST', path: '/teacher/packages/{id}/close', role: 'teacher' },
   post_teacher_payment_claims_id_resolve: { method: 'POST', path: '/teacher/payment-claims/{id}/resolve', role: 'teacher' },
+  get_teacher_reminders_rules: { method: 'GET', path: '/teacher/reminders/rules', role: 'teacher' },
+  put_teacher_reminders_rules: { method: 'PUT', path: '/teacher/reminders/rules', role: 'teacher' },
+  post_teacher_reminders_preview: { method: 'POST', path: '/teacher/reminders/preview', role: 'teacher' },
+  get_teacher_reminders_log: { method: 'GET', path: '/teacher/reminders/log', role: 'teacher' },
+  post_teacher_reminders_test: { method: 'POST', path: '/teacher/reminders/test', role: 'teacher' },
+  post_teacher_imports_preview: { method: 'POST', path: '/teacher/imports/preview', role: 'teacher' },
+  post_teacher_imports_id_commit: { method: 'POST', path: '/teacher/imports/{id}/commit', role: 'teacher' },
+  get_teacher_exports_kind: { method: 'GET', path: '/teacher/exports/{kind}', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;
