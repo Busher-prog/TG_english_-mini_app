@@ -126,6 +126,7 @@ test('groups, bulk add, search and isolation between teachers', async ({ page, c
   await expect(page.getByTestId('student-row')).toHaveCount(0);
 
   // Top search opens the profile.
+  await page.getByTestId('search-open').click();
   await page.getByRole('combobox', { name: 'Поиск учеников' }).fill('вер');
   await page.getByRole('option', { name: /Вера/ }).click();
   await expect(page.getByRole('heading', { name: /Вера/ })).toBeVisible();
@@ -143,11 +144,12 @@ test('groups, bulk add, search and isolation between teachers', async ({ page, c
   await other.close();
 });
 
-test('payments page opens and the cabinet switches language', async ({ page, context }) => {
+test('finance page opens and the cabinet switches language', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/teacher/payments');
-  await expect(page.getByRole('heading', { name: 'Оплаты' })).toBeVisible();
-  await page.getByRole('link', { name: 'Настройки' }).click();
+  await expect(page.getByRole('heading', { name: 'Финансы' })).toBeVisible();
+  await page.getByRole('button', { name: 'Аккаунт и настройки' }).click();
+  await page.getByRole('menuitem', { name: 'Настройки' }).click();
   await page.getByRole('tab', { name: 'English' }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });

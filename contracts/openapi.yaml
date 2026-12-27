@@ -3317,6 +3317,199 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /teacher/tasks:
+    get:
+      operationId: get_teacher_tasks
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeacherTask'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 'The teacher’s own to-do items: open first, then done.'
+    post:
+      operationId: post_teacher_tasks
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherTask'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherTaskInput'
+  /teacher/tasks/{id}:
+    put:
+      operationId: put_teacher_tasks_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherTask'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherTaskUpdate'
+    delete:
+      operationId: delete_teacher_tasks_id
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ok'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/billing/monthly:
+    get:
+      operationId: get_teacher_billing_monthly
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReceived'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Payments received per month for the last months (12 by default, at most 24).
+      parameters:
+      - name: months
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 24
+  /teacher/workspace:
+    get:
+      operationId: get_teacher_workspace
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_workspace
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Workspace'
 components:
   schemas:
     Error:
@@ -5922,12 +6115,32 @@ components:
         dueMinor: *id018
         overdueMinor: *id018
         claims: *id017
+        chargedMinor:
+          type: integer
+          format: int64
+          description: Charges created in the period (not voided).
+        upcomingMinor:
+          type: integer
+          format: int64
+          description: Unpaid, due today or later, without charges under a pending «Я оплатил».
+        overdueOpenMinor:
+          type: integer
+          format: int64
+          description: Unpaid after the due date, without charges under a pending «Я оплатил».
+        claimsMinor:
+          type: integer
+          format: int64
+          description: Sum of pending «Я оплатил» claims.
       required:
       - currency
       - receivedMinor
       - dueMinor
       - overdueMinor
       - claims
+      - chargedMinor
+      - upcomingMinor
+      - overdueOpenMinor
+      - claimsMinor
     BillingSummary:
       type: object
       additionalProperties: false
@@ -5944,10 +6157,23 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Claim'
+        asOf:
+          type: string
+          format: date
+          description: The date balances and «overdue» are computed for.
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
       required:
       - totals
       - rows
       - claims
+      - asOf
+      - from
+      - to
     ReminderRules:
       type: object
       additionalProperties: false
@@ -6276,6 +6502,147 @@ components:
           description: Students whose payers get no automatic reminders.
       required: []
       description: Fields left out keep their saved value.
+    TeacherTask:
+      type: object
+      additionalProperties: false
+      description: A personal to-do item of the teacher («Мои задачи»). Never shown to students.
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 300
+        done:
+          type: boolean
+        doneAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - title
+      - done
+      - createdAt
+    TeacherTaskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 300
+      required:
+      - title
+    TeacherTaskUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 300
+        done:
+          type: boolean
+      required: []
+    MonthReceived:
+      type: object
+      additionalProperties: false
+      properties:
+        month:
+          type: string
+          description: YYYY-MM
+        currency:
+          $ref: '#/components/schemas/Currency'
+        receivedMinor:
+          type: integer
+          format: int64
+      required:
+      - month
+      - currency
+      - receivedMinor
+    MonthlyReceived:
+      type: object
+      additionalProperties: false
+      description: Confirmed payments minus refunds per calendar month (by payment date) and currency; months without payments are left out. Currencies are never added together.
+      properties:
+        from:
+          type: string
+          description: First month, YYYY-MM
+        to:
+          type: string
+          description: Last month, YYYY-MM
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthReceived'
+      required:
+      - from
+      - to
+      - months
+    WorkspaceSlot:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          enum:
+          - next
+          - schedule
+          - inbox
+          - practice
+          - finance
+          - tasks
+          - quick
+        width:
+          type: integer
+          enum:
+          - 1
+          - 2
+          - 3
+          description: Columns taken on a wide screen.
+        hidden:
+          type: boolean
+          description: Hidden widgets keep their data; the teacher can show them again.
+      required:
+      - id
+      - width
+      - hidden
+    Workspace:
+      type: object
+      additionalProperties: false
+      description: 'The teacher’s workspace: the chosen preset and, per preset, the widgets in order. A preset without a saved layout uses the default.'
+      properties:
+        version:
+          type: integer
+          enum:
+          - 1
+        preset:
+          type: string
+          enum:
+          - desk
+          - lessons
+          - review
+        layouts:
+          type: object
+          additionalProperties: false
+          properties:
+            desk:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkspaceSlot'
+            lessons:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkspaceSlot'
+            review:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkspaceSlot'
+      required:
+      - version
+      - preset
+      - layouts
   securitySchemes:
     Bearer:
       type: http

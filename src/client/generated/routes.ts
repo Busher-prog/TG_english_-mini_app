@@ -108,6 +108,13 @@ export const routes = {
   post_teacher_imports_preview: { method: 'POST', path: '/teacher/imports/preview', role: 'teacher' },
   post_teacher_imports_id_commit: { method: 'POST', path: '/teacher/imports/{id}/commit', role: 'teacher' },
   get_teacher_exports_kind: { method: 'GET', path: '/teacher/exports/{kind}', role: 'teacher' },
+  get_teacher_tasks: { method: 'GET', path: '/teacher/tasks', role: 'teacher' },
+  post_teacher_tasks: { method: 'POST', path: '/teacher/tasks', role: 'teacher' },
+  put_teacher_tasks_id: { method: 'PUT', path: '/teacher/tasks/{id}', role: 'teacher' },
+  delete_teacher_tasks_id: { method: 'DELETE', path: '/teacher/tasks/{id}', role: 'teacher' },
+  get_teacher_billing_monthly: { method: 'GET', path: '/teacher/billing/monthly', role: 'teacher' },
+  get_teacher_workspace: { method: 'GET', path: '/teacher/workspace', role: 'teacher' },
+  put_teacher_workspace: { method: 'PUT', path: '/teacher/workspace', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;

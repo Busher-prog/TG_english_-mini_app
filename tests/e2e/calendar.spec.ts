@@ -32,7 +32,7 @@ test('weekly lesson → week view → move → confirm a past lesson → «Пе�
   // Plan a weekly lesson through the form, 8 lessons.
   await page.goto('/teacher/calendar');
   await expect(page.getByTestId('to-confirm')).toContainText('Past lesson');
-  await page.getByTestId('event-new').click();
+  await page.getByTestId('primary-action').click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Тарас' }).click();
   await dialog.getByTestId('event-repeat').selectOption('weekly');
@@ -50,7 +50,7 @@ test('weekly lesson → week view → move → confirm a past lesson → «Пе�
   const before = await page.request.get(`/api/v1/teacher/events?from=${new Date().toISOString()}&to=${new Date(Date.now() + 40 * 86_400_000).toISOString()}&studentId=${student.id}`);
   const lessons = (await before.json()) as { id: string; startsAt: string; title: string }[];
   const first = lessons.find((e) => e.title === 'Тарас')!;
-  await page.getByTestId('cal-list').getByTestId('event').filter({ hasText: 'Тарас' }).first().click();
+  await page.getByTestId('cal-list').getByTestId('event').filter({ hasText: 'Тарас' }).filter({ hasNotText: 'Past lesson' }).first().click();
   await page.getByTestId('event-move').click();
   const next = new Date(new Date(first.startsAt).getTime() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Kyiv' });
   await page.getByTestId('move-date').fill(next);
@@ -60,6 +60,7 @@ test('weekly lesson → week view → move → confirm a past lesson → «Пе�
   expect(moved.movedFrom).toBe(first.startsAt);
 
   // Confirm the past lesson: «Проведено», student present.
+  await page.getByTestId('to-confirm').locator('summary').click();
   await page.getByTestId('to-confirm').getByRole('button', { name: /Past lesson/ }).click();
   await expect(page.getByTestId('event-attendees')).toContainText('Тарас');
   await page.getByTestId('event-done').click();
@@ -73,7 +74,7 @@ test('weekly lesson → week view → move → confirm a past lesson → «Пе�
   await page.getByTestId('brief-review').click();
   await expect(page.getByRole('heading', { name: 'Новое задание' })).toBeVisible();
 
-  // Overview counts today's lessons.
+  // The workspace lists today's lessons.
   await page.goto('/teacher');
-  await expect(page.getByRole('link', { name: /Уроки сегодня/ })).toContainText('Past lesson');
+  await expect(page.getByTestId('widget-schedule')).toContainText('Тарас');
 });

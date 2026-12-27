@@ -145,3 +145,6 @@ export type ImportPreview = Schemas['ImportPreview'];
 export type ImportReport = Schemas['ImportReport'];
 export type CsvExport = Schemas['CsvExport'];
 export type ReminderRulesInput = Schemas['ReminderRulesInput'];
+export type TeacherTask = Schemas['TeacherTask'];
+export type MonthlyReceived = Schemas['MonthlyReceived'];
+export type WorkspaceLayout = Schemas['Workspace'];

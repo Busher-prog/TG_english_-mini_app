@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type {
+  MonthlyReceived,
   Balance,
   BillingPlan,
   BillingRow,
@@ -927,16 +928,48 @@ export async function billingSummary(sql: Sql, teacherId: string, q: { from?: st
       });
     }
   }
+  // The five figures of «Финансы»: what was charged and received in the period, and what is open now.
+  // Charges under a pending «Я оплатил» count only as «на сверке», never also as upcoming or overdue.
+  const claimed = new Set(claims.flatMap((c) => c.chargeIds));
+  const tzOf = new Map(students.map((s) => [s.id, s.timezone]));
+  const open = charges.map((c) => toCharge(c, localDate(now, tzOf.get(c.student_id) ?? 'UTC'))).filter((c) => c.status === 'open' || c.status === 'partial');
+  const createdIn = (c: ChargeRow) => {
+    const d = localDate(c.created_at, tzOf.get(c.student_id) ?? 'UTC');
+    return d >= from && d <= to;
+  };
   const totals = CURRENCIES.filter((c) => !q.currency || c === q.currency)
-    .map((c) => ({
-      currency: c,
-      receivedMinor: Number(received.find((r) => r.currency === c)?.n ?? 0),
-      dueMinor: rows.filter((r) => r.currency === c).reduce((n, r) => n + r.dueMinor, 0),
-      overdueMinor: rows.filter((r) => r.currency === c).reduce((n, r) => n + r.overdueMinor, 0),
-      claims: claims.filter((x) => x.currency === c).length,
-    }))
-    .filter((t) => t.receivedMinor || t.dueMinor || t.claims || rows.some((r) => r.currency === t.currency));
-  return { totals, rows, claims };
+    .map((c) => {
+      const mine = open.filter((x) => x.currency === c && !claimed.has(x.id));
+      return {
+        currency: c,
+        receivedMinor: Number(received.find((r) => r.currency === c)?.n ?? 0),
+        dueMinor: rows.filter((r) => r.currency === c).reduce((n, r) => n + r.dueMinor, 0),
+        overdueMinor: rows.filter((r) => r.currency === c).reduce((n, r) => n + r.overdueMinor, 0),
+        claims: claims.filter((x) => x.currency === c).length,
+        chargedMinor: charges.filter((x) => x.currency === c && !x.voided_at && createdIn(x)).reduce((n, x) => n + Number(x.amount_minor), 0),
+        upcomingMinor: mine.filter((x) => !x.overdue).reduce((n, x) => n + x.amountMinor - x.paidMinor, 0),
+        overdueOpenMinor: mine.filter((x) => x.overdue).reduce((n, x) => n + x.amountMinor - x.paidMinor, 0),
+        claimsMinor: claims.filter((x) => x.currency === c).reduce((n, x) => n + x.amountMinor, 0),
+      };
+    })
+    .filter((t) => t.receivedMinor || t.dueMinor || t.claims || t.chargedMinor || rows.some((r) => r.currency === t.currency));
+  return { totals, rows, claims, asOf: today, from, to };
+}
+
+/** Payments received per calendar month (by payment date), per currency, for the last `months` months. */
+export async function monthlyReceived(sql: Sql, teacherId: string, q: { months?: number }, now: Date): Promise<MonthlyReceived> {
+  const months = q.months === undefined ? 12 : Math.trunc(q.months);
+  if (!Number.isFinite(months) || months < 1 || months > 24) throw fail(422, 'VALIDATION', 'months is 1–24');
+  const today = localDate(now, 'UTC');
+  const [y, m] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const first = new Date(Date.UTC(y, m - months, 1)).toISOString().slice(0, 7);
+  const { rows } = await sql.query<{ month: string; currency: Currency; n: string }>(
+    `SELECT to_char(paid_on, 'YYYY-MM') AS month, currency, sum(CASE WHEN kind = 'refund' THEN -amount_minor ELSE amount_minor END) AS n
+       FROM learning.payments WHERE teacher_id = $1 AND voided_at IS NULL AND paid_on >= $2::date AND paid_on <= $3::date
+      GROUP BY 1, 2 ORDER BY 1, 2`,
+    [teacherId, `${first}-01`, today],
+  );
+  return { from: first, to: today.slice(0, 7), months: rows.map((r) => ({ month: r.month, currency: r.currency, receivedMinor: Number(r.n) })) };
 }
 
 // --- «Напомнить» and «Я оплатил» ----------------------------------------------------------------

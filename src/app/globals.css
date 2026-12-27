@@ -48,6 +48,40 @@
   color-scheme: dark;
 }
 
+/* Lumy Teacher (the cabinet): a violet accent on both themes; the dark one is the reference design. */
+.lumy {
+  --primary: #6d5ef0;
+  --ring: #6d5ef0;
+  --primary-soft: #efedff;
+  --success: #16a36a;
+  --warning: #c98410;
+  --danger: #e2574c;
+  --radius: 1.125rem;
+}
+
+.lumy.dark {
+  --background: #101117;
+  --foreground: #f5f5fa;
+  --card: #1c1d27;
+  --card-foreground: #f5f5fa;
+  --muted: #252634;
+  --muted-foreground: #b8bccf;
+  --border: #343543;
+  --input: #3a3b4b;
+  --ring: #8171f5;
+  --primary: #8171f5;
+  --primary-foreground: #ffffff;
+  --primary-soft: #2b2850;
+  --success: #4fd39a;
+  --success-soft: #16302a;
+  --warning: #f2b65a;
+  --warning-soft: #33291a;
+  --danger: #ff8a78;
+  --danger-soft: #3a2224;
+  --info: #7fb0ff;
+  --info-soft: #1b2740;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

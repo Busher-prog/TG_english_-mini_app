@@ -7,6 +7,7 @@ import { useDecks } from '@/client/teacher-hooks';
 import { useCabinet } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, useFormat } from '@/components/cabinet/ui';
+import { MaterialsTabs } from '@/components/cabinet/materials-tabs';
 import { Empty, Loading, PageTitle, TextInput } from '@/components/teacher/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ export default function CardsPage() {
 
   return (
     <>
+      <MaterialsTabs />
       <PageTitle title={t('nav.cards')} subtitle={t('deck.subtitle')} actions={create} />
       <div className="relative mb-4 max-w-sm">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -10,6 +10,7 @@ import { LessonBadge } from '@/components/cabinet/lesson-editor';
 import { BASE } from '@/components/cabinet/shell';
 import { CabinetFailed, useErrorText, useFormat } from '@/components/cabinet/ui';
 import { useToast } from '@/components/student/toast';
+import { MaterialsTabs } from '@/components/cabinet/materials-tabs';
 import { Empty, Loading, PageTitle, TextInput, fullName, td, th } from '@/components/teacher/common';
 import { Button } from '@/components/ui/button';
 
@@ -39,6 +40,7 @@ export default function LessonsPage() {
 
   return (
     <>
+      <MaterialsTabs />
       <PageTitle title={t('nav.lessons')} subtitle={t('lesson.subtitle')} actions={button} />
       <div className="relative mb-4 max-w-sm">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -51,7 +51,7 @@ export function StudentBillingTab({ studentId, name }: { studentId: string; name
   const pending = d.claims.filter((c) => c.status === 'pending');
 
   return (
-    <div className="space-y-5" data-testid="student-billing">
+    <div className="@container min-w-0 space-y-5" data-testid="student-billing">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => setPay({ currency: mainCurrency, due: mainDue })} data-testid="pay-open">
           <Wallet className="size-4" /> {t('pay.mark')}
@@ -77,7 +77,7 @@ export function StudentBillingTab({ studentId, name }: { studentId: string; name
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 @3xl:grid-cols-2">
         <Panel
           title={t('plan.title')}
           action={
@@ -169,7 +169,7 @@ export function StudentBillingTab({ studentId, name }: { studentId: string; name
         </Panel>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="balances">
+      <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-3" data-testid="balances">
         {d.balances.map((x) => (
           <div key={x.currency} className="rounded-2xl border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">{t('bill.due')}</p>

@@ -218,7 +218,7 @@ export function EventDialog({ event, onClose }: { event: CalendarEvent | null; o
   );
 }
 
-function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDone: () => void }) {
+export function EventDetails({ event: e, onDone }: { event: CalendarEvent; onDone: () => void }) {
   const { t } = useCabinet();
   const fmt = useFormat();
   const toast = useToast();

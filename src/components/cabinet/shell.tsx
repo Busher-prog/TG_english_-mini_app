@@ -1,197 +1,300 @@
 'use client';
 
 import {
-  BookOpen,
   CalendarDays,
-  ClipboardCheck,
-  GraduationCap,
-  Layers,
   LayoutDashboard,
+  LogOut,
+  Menu,
   MessageSquare,
   Plus,
   Search,
   Settings,
   Users,
   Wallet,
+  Library,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useStudents } from '@/client/teacher-hooks';
+import { useBilling, useStudents, useTeacherThreads } from '@/client/teacher-hooks';
 import { Avatar, Loading, fullName } from '@/components/teacher/common';
+import { supabaseBrowser } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
 import { useCabinet, type CabinetKey } from './i18n';
 import { StatusBadge } from './ui';
 
 export const BASE = '/teacher';
+export const BRAND = 'Lumy Teacher';
 
-const NAV: { href: string; key: CabinetKey; icon: LucideIcon; exact?: boolean }[] = [
-  { href: BASE, key: 'nav.overview', icon: LayoutDashboard, exact: true },
-  { href: `${BASE}/students`, key: 'nav.students', icon: Users },
-  { href: `${BASE}/lessons`, key: 'nav.lessons', icon: BookOpen },
-  { href: `${BASE}/cards`, key: 'nav.cards', icon: Layers },
-  { href: `${BASE}/assignments`, key: 'nav.assignments', icon: ClipboardCheck },
-  { href: `${BASE}/calendar`, key: 'nav.calendar', icon: CalendarDays },
-  { href: `${BASE}/payments`, key: 'nav.payments', icon: Wallet },
-  { href: `${BASE}/messages`, key: 'nav.messages', icon: MessageSquare },
-  { href: `${BASE}/settings`, key: 'nav.settings', icon: Settings },
+type NavItem = { href: string; key: CabinetKey; icon: LucideIcon; match: (path: string) => boolean; count?: 'messages' | 'claims' };
+
+const starts = (p: string, ...prefixes: string[]) => prefixes.some((x) => p === `${BASE}${x}` || p.startsWith(`${BASE}${x}/`));
+
+/** One top menu for every page (Lumy redesign §2). Materials gather lessons, cards and assignments. */
+export const NAV: NavItem[] = [
+  { href: BASE, key: 'nav.overview', icon: LayoutDashboard, match: (p) => p === BASE },
+  { href: `${BASE}/students`, key: 'nav.students', icon: Users, match: (p) => starts(p, '/students') },
+  { href: `${BASE}/calendar`, key: 'nav.calendar', icon: CalendarDays, match: (p) => starts(p, '/calendar') },
+  { href: `${BASE}/lessons`, key: 'nav.materials', icon: Library, match: (p) => starts(p, '/lessons', '/cards', '/assignments', '/materials') },
+  { href: `${BASE}/payments`, key: 'nav.payments', icon: Wallet, match: (p) => starts(p, '/payments', '/finance'), count: 'claims' },
+  { href: `${BASE}/messages`, key: 'nav.messages', icon: MessageSquare, match: (p) => starts(p, '/messages'), count: 'messages' },
 ];
+
+/** The calendar takes the whole width; other pages keep ~92% up to 1550 px. */
+const fullWidth = (path: string) => starts(path, '/calendar');
 
 export function CabinetShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { t } = useCabinet();
+  // The mobile menu is open for the page it was opened on: moving elsewhere closes it.
+  const [menuAt, setMenuAt] = useState<string | null>(null);
+  const menu = menuAt === path;
+  const active = NAV.find((n) => n.match(path));
+
+  useEffect(() => {
+    const label = active ? t(active.key) : starts(path, '/settings') ? t('nav.settings') : null;
+    document.title = label ? `${label} · ${BRAND}` : BRAND;
+  }, [active, path, t]);
 
   return (
-    <div className="flex min-h-dvh bg-background">
-      <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col border-r border-border bg-card px-3 py-5 max-md:w-[72px]">
-        <Link href={BASE} className="mb-6 flex items-center gap-2.5 px-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <GraduationCap className="size-5" />
-          </span>
-          <span className="leading-tight max-md:hidden">
-            <span className="block text-[15px] font-semibold">Lumi Teacher</span>
-            <span className="block text-xs text-muted-foreground">{t('brand.sub')}</span>
-          </span>
-        </Link>
-        <nav aria-label={t('nav.main')} className="flex flex-1 flex-col gap-1">
-          {NAV.map((item) => {
-            const active = item.exact ? path === item.href : path.startsWith(item.href);
-            const label = t(item.key);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                title={label}
-                className={cn(
-                  'flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors',
-                  active ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                <item.icon className="size-[18px] shrink-0" />
-                <span className="max-md:sr-only">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </aside>
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/85 px-8 py-3 backdrop-blur max-md:px-5">
-          <StudentSearch />
-          <CreateMenu />
-        </header>
-        <main className="mx-auto w-full max-w-6xl px-8 py-8 max-md:px-5">
-          <Suspense fallback={<Loading rows={5} height="h-16" />}>{children}</Suspense>
-        </main>
-      </div>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
+        <div className={cn('mx-auto flex h-16 items-center gap-2', fullWidth(path) ? 'px-5' : 'w-[92%] max-w-[1550px] max-sm:w-full max-sm:px-4')}>
+          <button
+            type="button"
+            className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted lg:hidden"
+            aria-label={t('nav.main')}
+            aria-expanded={menu}
+            onClick={() => setMenuAt(menu ? null : path)}
+          >
+            {menu ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+          <Link href={BASE} className="mr-4 flex shrink-0 items-center gap-2.5" aria-label={BRAND}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/lumi/mark.webp" alt="" width={36} height={36} className="size-9 rounded-xl object-cover" />
+            <span className="flex items-baseline gap-1.5 leading-none max-sm:hidden">
+              <span className="text-lg font-bold tracking-tight">Lumy</span>
+              <span className="text-sm text-muted-foreground">Teacher</span>
+            </span>
+          </Link>
+          <nav aria-label={t('nav.main')} className="flex min-w-0 items-center gap-1 max-lg:hidden">
+            {NAV.map((item) => (
+              <NavLink key={item.href} item={item} active={item === active} />
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <SearchButton />
+            <PrimaryAction path={path} />
+            <AccountMenu />
+          </div>
+        </div>
+        {menu && (
+          <nav aria-label={t('nav.main')} className="border-t border-border px-4 py-3 lg:hidden">
+            <div className="grid gap-1 sm:grid-cols-2">
+              {NAV.map((item) => (
+                <NavLink key={item.href} item={item} active={item === active} wide />
+              ))}
+              <NavLink item={{ href: `${BASE}/settings`, key: 'nav.settings', icon: Settings, match: () => false }} active={starts(path, '/settings')} wide />
+            </div>
+          </nav>
+        )}
+      </header>
+      <main className={cn('mx-auto w-full flex-1', fullWidth(path) ? '' : 'w-[92%] max-w-[1550px] py-8 max-sm:w-full max-sm:px-4 max-sm:py-5')}>
+        <Suspense fallback={<Loading rows={5} height="h-16" />}>{children}</Suspense>
+      </main>
     </div>
   );
 }
 
-function StudentSearch() {
+/** Counters only for real things waiting for the teacher: unanswered questions, transfers to check. */
+function useCount(kind: NavItem['count']) {
+  const threads = useTeacherThreads();
+  const billing = useBilling();
+  if (kind === 'messages') return unansweredCount(threads.data);
+  if (kind === 'claims') return billing.data?.claims.length ?? 0;
+  return 0;
+}
+
+/** Questions whose last message is the student's: the teacher has not answered yet. */
+export function unansweredCount(threads: { messages: { author: string }[] }[] | undefined) {
+  return (threads ?? []).filter((x) => x.messages[x.messages.length - 1]?.author === 'student').length;
+}
+
+function NavLink({ item, active, wide }: { item: NavItem; active: boolean; wide?: boolean }) {
+  const { t } = useCabinet();
+  const count = useCount(item.count);
+  const label = t(item.key);
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? 'page' : undefined}
+      title={wide ? undefined : label}
+      className={cn(
+        'flex h-10 items-center gap-2 rounded-xl px-3.5 max-xl:px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        active ? 'bg-primary-soft text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        wide && 'w-full',
+      )}
+    >
+      <item.icon className={cn('size-[18px] shrink-0', active ? 'text-primary' : '')} />
+      {/* Between 1024 and 1280 px only the icons fit; the name stays for screen readers and as a tooltip. */}
+      <span className={wide ? undefined : 'max-xl:sr-only'}>{label}</span>
+      {count > 0 && (
+        <span className="ml-0.5 rounded-full bg-primary px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary-foreground" aria-label={t('nav.count', { n: count })}>
+          {count}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function SearchButton() {
+  const { t } = useCabinet();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t('top.search')}
+        title={`${t('top.search')} (Ctrl K)`}
+        className="grid size-10 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+        data-testid="search-open"
+      >
+        <Search className="size-[18px]" />
+      </button>
+      {open && <SearchDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function SearchDialog({ onClose }: { onClose: () => void }) {
   const { t } = useCabinet();
   const router = useRouter();
   const students = useStudents();
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const listId = useId();
-  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => input.current?.focus(), []);
 
   const hits = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return [];
-    return (students.data ?? []).filter((s) => fullName(s.profile).toLowerCase().includes(needle)).slice(0, 8);
+    const all = students.data ?? [];
+    return (needle ? all.filter((s) => fullName(s.profile).toLowerCase().includes(needle)) : all).slice(0, 8);
   }, [q, students.data]);
 
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
-
   const go = (id: string) => {
-    setOpen(false);
-    setQ('');
+    onClose();
     router.push(`${BASE}/students/${id}`);
   };
 
   return (
-    <div ref={box} className="relative min-w-0 flex-1 max-w-md">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <input
-        type="search"
-        role="combobox"
-        aria-expanded={open && q.trim() !== ''}
-        aria-controls={listId}
-        aria-label={t('top.search')}
-        placeholder={t('top.search')}
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOpen(true);
-          setActive(0);
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setActive((i) => Math.min(i + 1, hits.length - 1));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActive((i) => Math.max(i - 1, 0));
-          } else if (e.key === 'Enter' && hits[active]) {
-            e.preventDefault();
-            go(hits[active].id);
-          } else if (e.key === 'Escape') {
-            setOpen(false);
-          }
-        }}
-        className="h-10 w-full rounded-xl border border-input bg-card pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15"
-      />
-      {open && q.trim() !== '' && (
-        <ul id={listId} role="listbox" className="absolute top-12 right-0 left-0 z-40 overflow-hidden rounded-2xl border border-border bg-card py-1 shadow-xl">
-          {hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{t('top.searchEmpty')}</li>}
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={t('top.search')} className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="relative border-b border-border">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={input}
+            type="search"
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-label={t('top.search')}
+            placeholder={t('top.search')}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActive((i) => Math.min(i + 1, hits.length - 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActive((i) => Math.max(i - 1, 0));
+              } else if (e.key === 'Enter' && hits[active]) {
+                e.preventDefault();
+                go(hits[active].id);
+              } else if (e.key === 'Escape') {
+                onClose();
+              }
+            }}
+            className="h-14 w-full bg-transparent pr-4 pl-11 text-base outline-none placeholder:text-muted-foreground"
+            data-testid="search-input"
+          />
+        </div>
+        <ul id={listId} role="listbox" className="max-h-80 overflow-y-auto py-1">
+          {students.isPending && <li className="px-4 py-3 text-sm text-muted-foreground">…</li>}
+          {!students.isPending && hits.length === 0 && <li className="px-4 py-3 text-sm text-muted-foreground">{t('top.searchEmpty')}</li>}
           {hits.map((s, i) => (
             <li key={s.id} role="option" aria-selected={i === active}>
               <button
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => go(s.id)}
-                className={cn('flex w-full items-center gap-3 px-3 py-2 text-left text-sm', i === active && 'bg-muted')}
+                className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm', i === active && 'bg-muted')}
               >
                 <Avatar name={fullName(s.profile)} className="size-8" />
                 <span className="min-w-0 flex-1 truncate font-medium">{fullName(s.profile)}</span>
+                <span className="text-xs text-muted-foreground">{s.profile.level}</span>
                 <StatusBadge status={s.status} />
               </button>
             </li>
           ))}
         </ul>
-      )}
+      </div>
     </div>
   );
 }
 
-const CREATE: { key: CabinetKey; href?: string }[] = [
+/** The main action follows the page: a new lesson in the calendar, a student among students, otherwise the create menu. */
+function PrimaryAction({ path }: { path: string }) {
+  const { t } = useCabinet();
+  const cls = 'inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
+  if (starts(path, '/calendar'))
+    return (
+      <Link href={`${BASE}/calendar?new=1`} className={cls} data-testid="primary-action">
+        <Plus className="size-4" />
+        <span className="max-sm:sr-only">{t('cal.new')}</span>
+      </Link>
+    );
+  if (path === `${BASE}/students`)
+    return (
+      <Link href={`${BASE}/students/new`} className={cls} data-testid="primary-action">
+        <Plus className="size-4" />
+        <span className="max-sm:sr-only">{t('students.add')}</span>
+      </Link>
+    );
+  return <CreateMenu className={cls} />;
+}
+
+const CREATE: { key: CabinetKey; href: string }[] = [
   { key: 'create.student', href: `${BASE}/students/new` },
   { key: 'create.group', href: `${BASE}/students?group=new` },
+  { key: 'create.event', href: `${BASE}/calendar?new=1` },
   { key: 'create.lesson', href: `${BASE}/lessons` },
   { key: 'create.deck', href: `${BASE}/cards/new` },
   { key: 'create.assignment', href: `${BASE}/assignments/new` },
-  { key: 'create.event', href: `${BASE}/calendar` },
   { key: 'create.payment', href: `${BASE}/payments` },
 ];
 
-function CreateMenu() {
-  const { t } = useCabinet();
-  const router = useRouter();
+function usePopover() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
@@ -205,17 +308,17 @@ function CreateMenu() {
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
+  return { open, setOpen, box };
+}
 
+function CreateMenu({ className }: { className: string }) {
+  const { t } = useCabinet();
+  const router = useRouter();
+  const { open, setOpen, box } = usePopover();
+  const menuId = useId();
   return (
-    <div ref={box} className="relative ml-auto">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-95"
-      >
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)} className={className} data-testid="primary-action">
         <Plus className="size-4" />
         <span className="max-sm:sr-only">{t('top.create')}</span>
       </button>
@@ -226,18 +329,56 @@ function CreateMenu() {
               key={item.key}
               type="button"
               role="menuitem"
-              disabled={!item.href}
               onClick={() => {
-                if (!item.href) return;
                 setOpen(false);
                 router.push(item.href);
               }}
-              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+              className="flex w-full items-center px-4 py-2.5 text-left text-sm hover:bg-muted"
             >
               {t(item.key)}
-              {!item.href && <span className="text-xs">{t('common.soon')}</span>}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountMenu() {
+  const { t } = useCabinet();
+  const { open, setOpen, box } = usePopover();
+  const [email, setEmail] = useState<string | null>(null);
+  const menuId = useId();
+  useEffect(() => {
+    void supabaseBrowser()
+      ?.auth.getUser()
+      .then(({ data }) => setEmail(data.user?.email ?? null));
+  }, []);
+  const name = (email ?? '').split('@')[0]?.replace(/[._-]+/g, ' ') || 'Lumy';
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={menuId} aria-label={t('top.account')} onClick={() => setOpen((o) => !o)} className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <Avatar name={name} className="size-10 bg-muted text-foreground" />
+      </button>
+      {open && (
+        <div id={menuId} role="menu" className="absolute top-12 right-0 z-40 w-64 overflow-hidden rounded-2xl border border-border bg-card py-1 shadow-xl">
+          {email && <p className="truncate border-b border-border px-4 py-3 text-sm text-muted-foreground">{email}</p>}
+          <Link role="menuitem" href={`${BASE}/settings`} onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted">
+            <Settings className="size-4" /> {t('nav.settings')}
+          </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => {
+              await supabaseBrowser()?.auth.signOut();
+              // A full load drops every cached answer of the previous session.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.href = '/teacher/login';
+            }}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-muted"
+          >
+            <LogOut className="size-4" /> {t('settings.signOut')}
+          </button>
         </div>
       )}
     </div>
