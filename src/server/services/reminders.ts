@@ -4,7 +4,7 @@ import type { Sql } from '../db';
 import { fail } from '../errors';
 import { enqueue } from '../outbox';
 import { botLocale, texts } from '../telegram/texts';
-import { chatOf, dueCharges, isCurrency, messagedToday, payerRow, payerRows, payerSendTime, REQUEST_TTL_MS, type PayerRow } from './billing';
+import { chatOf, dueCharges, isCurrency, messagedToday, minorSelfPayer, payerRow, payerRows, payerSendTime, REQUEST_TTL_MS, type PayerRow } from './billing';
 import { DEFAULT_RULES, formatMoney, loadRules, packageText, paymentText, type DueCharge, type Locale, type Rules } from './reminder-text';
 import { UUID } from './students';
 
@@ -260,7 +260,7 @@ export async function planPaymentReminders(sql: Sql, now: Date): Promise<number>
     const rules = await loadRules(sql, teacherId);
     const s = await loadState(sql, teacherId);
     for (const payer of s.payers) {
-      if (!chatOf(payer) || payer.paused_at || !canSendNow(rules, payer, now)) continue;
+      if (!chatOf(payer, now) || payer.paused_at || !canSendNow(rules, payer, now)) continue;
       const date = localDate(now, payer.timezone);
       const { message } = messageFor(s, rules, payer, date, true, new Map());
       if (!message) continue;
@@ -315,14 +315,15 @@ export type Sending = { chatId: string; text: string; locale: Locale; timezone: 
 
 /** What a reminder says at the moment it is sent: recipient, pause, claim, balance and rules are checked again. */
 export async function requestForSending(sql: Sql, requestId: string, outboxId?: string, now = new Date()): Promise<Sending> {
-  const { rows } = await sql.query<{ payer_id: string; teacher_id: string; currency: Currency; charge_ids: string[]; kind: 'manual' | 'auto' | 'package'; package_id: string | null }>(
-    'SELECT payer_id, teacher_id, currency, charge_ids, kind, package_id FROM learning.payment_requests WHERE id = $1',
+  const { rows } = await sql.query<{ payer_id: string; teacher_id: string; currency: Currency; charge_ids: string[]; kind: 'manual' | 'auto' | 'package'; package_id: string | null; custom_text: string | null }>(
+    'SELECT payer_id, teacher_id, currency, charge_ids, kind, package_id, custom_text FROM learning.payment_requests WHERE id = $1',
     [requestId],
   );
   const r = rows[0];
   if (!r) return { skip: 'request gone' };
   const p = await payerRow(sql, r.teacher_id, r.payer_id);
-  const chat = chatOf(p);
+  if (minorSelfPayer(p, now)) return { skip: 'minor' };
+  const chat = chatOf(p, now);
   if (!chat) return { skip: 'not linked' };
   if (p.paused_at) return { skip: 'paused' };
   const rules = await loadRules(sql, r.teacher_id);
@@ -330,7 +331,8 @@ export async function requestForSending(sql: Sql, requestId: string, outboxId?: 
   // No second financial message the same day (a duplicate queued by a race, or a manual one sent first).
   const today = localDate(now, p.timezone);
   const { rows: others } = await sql.query<{ sent_at: Date }>(
-    `SELECT sent_at FROM learning.outbox WHERE payer_id = $1 AND sent_at IS NOT NULL AND (skipped IS NULL OR skipped LIKE 'unknown%') AND sent_at > $2 AND ($3::uuid IS NULL OR id <> $3)`,
+    `SELECT sent_at FROM learning.outbox WHERE payer_id = $1 AND event->>'kind' IN ('pay', 'claim_rejected') AND sent_at IS NOT NULL
+        AND (skipped IS NULL OR skipped LIKE 'unknown%') AND sent_at > $2 AND ($3::uuid IS NULL OR id <> $3)`,
     [p.id, new Date(now.getTime() - 2 * 86_400_000), outboxId ?? null],
   );
   if (others.some((o) => localDate(o.sent_at, p.timezone) === today)) return { skip: 'already today' };
@@ -349,7 +351,8 @@ export async function requestForSending(sql: Sql, requestId: string, outboxId?: 
   if (claim.rowCount) return { skip: 'claim pending' };
   const due = await dueCharges(sql, p.id, r.currency, r.charge_ids, r.kind === 'auto');
   if (!due.length) return { skip: 'paid' };
-  return { ...base, text: paymentText(p.locale, due, r.currency, rules.templates[p.locale]), button: true };
+  // A one-off text from the manual reminder form replaces the template for this request only.
+  return { ...base, text: paymentText(p.locale, due, r.currency, r.custom_text ?? rules.templates[p.locale]), button: true };
 }
 
 /** To the teacher after the last step, if the request is still unpaid. */
@@ -385,7 +388,7 @@ async function simulate(sql: Sql, teacherId: string, rules: Rules, days: number,
   const s = await loadState(sql, teacherId);
   const items: Simulated[] = [];
   for (const payer of s.payers) {
-    const blocked: ReminderBlock | undefined = !chatOf(payer) ? 'not_linked' : payer.paused_at ? 'paused' : undefined;
+    const blocked: ReminderBlock | undefined = !chatOf(payer, now) ? 'not_linked' : payer.paused_at ? 'paused' : undefined;
     const today = localDate(now, payer.timezone);
     const sentToday = !blocked && (await messagedToday(sql, payer.id, payer.timezone, now));
     const marks = new Set(s.marks);

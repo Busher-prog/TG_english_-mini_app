@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useBrief, useGroups, useNotes, useStudent, useTeacherThreads, useTeacherWrite } from '@/client/teacher-hooks';
 import type { Invite, Student } from '@/client/types';
 import { BriefTab } from '@/components/cabinet/brief';
+import { ContactsPanel, ReportPanel } from '@/components/cabinet/contacts';
 import { CardsTab } from '@/components/cabinet/cards-tab';
 import { StudentBillingTab } from '@/components/cabinet/student-billing';
 import { StudentAssignmentsTab, StudentLessonsTab } from '@/components/cabinet/student-tabs';
@@ -154,6 +155,8 @@ function OverviewTab({ student: s }: { student: Student }) {
       </Panel>
       <div className="space-y-6">
         <TelegramPanel student={s} />
+        <ContactsPanel student={s} />
+        <ReportPanel student={s} />
         <StatusPanel student={s} />
         <DangerPanel student={s} />
       </div>

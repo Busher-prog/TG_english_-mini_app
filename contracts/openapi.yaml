@@ -3510,6 +3510,594 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Workspace'
+  /teacher/students/{id}/recipients:
+    get:
+      operationId: get_teacher_students_id_recipients
+      description: Report recipient and payer for today, with the reason when nothing can be sent.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRecipients'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_students_id_recipients
+      description: Reports on (by age) or off, and which parent receives them.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentRecipients'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentRecipientsUpdate'
+  /teacher/students/{id}/parent:
+    post:
+      operationId: post_teacher_students_id_parent
+      description: '«Подключить родителя»: creates (or reuses) a parent and makes them the report recipient. Then send them a link with /teacher/payers/{id}/invite.'
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentInput'
+  /teacher/payers/{id}/confirm:
+    post:
+      operationId: post_teacher_payers_id_confirm
+      description: 'The parent opened the link: the teacher confirms or rejects the Telegram account. Nothing is sent to them before.'
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayerConfirm'
+  /teacher/payers/{id}/disconnect:
+    post:
+      operationId: post_teacher_payers_id_disconnect
+      description: Removes the parent’s Telegram link. Messages stop until a new link is opened and confirmed.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payer'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/templates:
+    get:
+      operationId: get_teacher_templates
+      description: Message templates.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageTemplate'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_templates
+      description: New template. Unknown variables are refused (422 UNKNOWN_VARIABLE).
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageTemplate'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageTemplateInput'
+  /teacher/templates/{id}:
+    put:
+      operationId: put_teacher_templates_id
+      description: Changes a template. Scheduled messages keep their own text.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageTemplate'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageTemplateInput'
+    delete:
+      operationId: delete_teacher_templates_id
+      description: Deletes a template.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - ok
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/messages/scheduled:
+    get:
+      operationId: get_teacher_messages_scheduled
+      description: Messages to send later or repeating, then done and cancelled ones.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScheduledMessage'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: post_teacher_messages_scheduled
+      description: Sends now or plans a message.
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledMessageInput'
+  /teacher/messages/scheduled/{id}:
+    put:
+      operationId: put_teacher_messages_scheduled_id
+      description: Changes a planned message (text, time, repeat, recipients).
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledMessageInput'
+    delete:
+      operationId: delete_teacher_messages_scheduled_id
+      description: Cancels a planned message. Already sent copies stay in the log.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledMessage'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/messages/preview:
+    post:
+      operationId: post_teacher_messages_preview
+      description: Who would get the message and the text each recipient sees; skipped contacts with the reason. Writes nothing.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePreview'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledMessageInput'
+  /teacher/messages/log:
+    get:
+      operationId: get_teacher_messages_log
+      description: 'Messages to students and parents: planned, sent, skipped, failed.'
+      tags:
+      - teacher
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MessageLogItem'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/automation:
+    get:
+      operationId: get_teacher_automation
+      description: Notification settings with the next send and the reason of a pause.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationStatus'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_automation
+      description: Changes notification settings.
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationStatus'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationUpdate'
+  /teacher/students/{id}/report:
+    get:
+      operationId: get_teacher_students_id_report
+      description: 'The next monthly report: month, send day, recipient, comment, and how the last one went.'
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_teacher_students_id_report
+      description: The teacher’s comment for the next monthly report (optional).
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+        default:
+          description: 400, 401, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonthlyReportInput'
 components:
   schemas:
     Error:
@@ -3655,6 +4243,10 @@ components:
           type: integer
         active:
           type: boolean
+        birthDate:
+          type: string
+          format: date
+          description: Decides who gets reports and money messages (18+ the student, before that a confirmed parent), checked on the day of sending.
       required:
       - firstName
       - level
@@ -5358,6 +5950,10 @@ components:
         needsConfirmation:
           type: boolean
           description: 'Still scheduled after its end: ask the teacher whether it took place.'
+        meetingUrl:
+          type: string
+          maxLength: 500
+          description: https link of an online lesson; an empty string removes it.
       required:
       - id
       - title
@@ -5389,6 +5985,10 @@ components:
           type: string
         repeat:
           $ref: '#/components/schemas/Repeat'
+        meetingUrl:
+          type: string
+          maxLength: 500
+          description: https link of an online lesson; an empty string removes it.
       required:
       - startsAt
       - durationMin
@@ -5415,6 +6015,10 @@ components:
           - one
           - following
           description: 'following: time of day, duration, title and note change for this and later planned lessons of the series; the date changes only for this one.'
+        meetingUrl:
+          type: string
+          maxLength: 500
+          description: https link of an online lesson; an empty string removes it.
       required:
       - startsAt
       - durationMin
@@ -5548,7 +6152,7 @@ components:
           description: 'kind student: the student who pays for themself.'
         linked:
           type: boolean
-          description: 'Messages can be sent: the parent linked their Telegram, or the paying student is connected.'
+          description: 'Messages can be sent: the parent linked their Telegram and the teacher confirmed it, or the paying student is connected.'
         paused: &id019
           type: boolean
         locale:
@@ -5561,6 +6165,13 @@ components:
         studentIds:
           type: array
           items: *id015
+        pending:
+          type: boolean
+          description: The parent opened the link; waiting for the teacher to confirm.
+        inviteExpiresAt:
+          type: string
+          format: date-time
+          description: The latest unused link and when it expires.
       required:
       - id
       - kind
@@ -5570,6 +6181,7 @@ components:
       - locale
       - timezone
       - studentIds
+      - pending
     PayerInput:
       type: object
       additionalProperties: false
@@ -6011,6 +6623,7 @@ components:
           - paused
           - already_today
           - nothing_due
+          - minor_self_payer
         text:
           type: string
           description: The message, to copy when it cannot be sent.
@@ -6643,6 +7256,611 @@ components:
       - version
       - preset
       - layouts
+    RecipientReason:
+      type: string
+      enum:
+      - unknown_age
+      - no_parent
+      - parent_pending
+      - parent_not_linked
+      - student_not_linked
+      - minor_self_payer
+      - no_payer
+      - paused
+      - report_off
+      - archived
+      description: Why nothing can be sent, and what the teacher can do about it.
+    Recipient:
+      type: object
+      additionalProperties: false
+      properties:
+        ok:
+          type: boolean
+        to:
+          type: string
+          enum:
+          - parent
+          - student
+        name:
+          type: string
+        payerId:
+          type: string
+          format: uuid
+        reason:
+          $ref: '#/components/schemas/RecipientReason'
+      required:
+      - ok
+    StudentRecipients:
+      type: object
+      additionalProperties: false
+      properties:
+        birthDate:
+          type: string
+          format: date
+        age:
+          type: integer
+        adult:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+        reportMode:
+          type: string
+          enum:
+          - auto
+          - 'off'
+        reportParentId:
+          type: string
+          format: uuid
+        report:
+          $ref: '#/components/schemas/Recipient'
+        payer:
+          $ref: '#/components/schemas/Recipient'
+      required:
+      - adult
+      - reportMode
+      - report
+      - payer
+      description: Who receives progress reports and money messages for this student today. The payer never gets progress unless they are also the report recipient.
+    StudentRecipientsUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        reportMode:
+          type: string
+          enum:
+          - auto
+          - 'off'
+        reportParentId:
+          type: string
+          description: A parent (payer of kind parent) id, or an empty string to clear.
+      required: []
+    ParentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        timezone:
+          type: string
+        payerId:
+          type: string
+          format: uuid
+          description: Use an existing parent instead of creating one.
+      required: []
+    PayerConfirm:
+      type: object
+      additionalProperties: false
+      properties:
+        decision:
+          type: string
+          enum:
+          - confirm
+          - reject
+      required:
+      - decision
+    MessageTemplate:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - general
+          - payment
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        body:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - kind
+      - locale
+      - body
+      - updatedAt
+    MessageTemplateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        kind:
+          type: string
+          enum:
+          - general
+          - payment
+        locale:
+          type: string
+          enum:
+          - ru
+          - uk
+          - en
+        body:
+          type: string
+          maxLength: 1000
+      required:
+      - name
+      - kind
+      - locale
+      - body
+    ScheduledMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - general
+          - payment
+        audience:
+          type: string
+          enum: &id028
+          - students
+          - parents
+          - group
+          - all
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        groupId:
+          type: string
+          format: uuid
+        body:
+          type: string
+        templateId:
+          type: string
+          format: uuid
+        timezone:
+          type: string
+        localTime:
+          type: string
+        repeat:
+          type: string
+          enum: &id029
+          - none
+          - daily
+          - weekly
+          - monthly
+        monthDay:
+          type: integer
+        nextAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - active
+          - done
+          - cancelled
+        runs:
+          type: integer
+        lastRunAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - kind
+      - audience
+      - studentIds
+      - body
+      - timezone
+      - localTime
+      - repeat
+      - status
+      - runs
+      - createdAt
+    ScheduledMessageInput:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum:
+          - general
+          - payment
+        audience:
+          type: string
+          enum: *id028
+        studentIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        groupId:
+          type: string
+          format: uuid
+        body:
+          type: string
+          maxLength: 1000
+        templateId:
+          type: string
+          format: uuid
+        timezone:
+          type: string
+        when:
+          type: string
+          enum:
+          - now
+          - later
+        date:
+          type: string
+          format: date
+          description: First day, for later
+        localTime:
+          type: string
+          description: HH:MM in timezone
+        repeat:
+          type: string
+          enum: *id029
+      required:
+      - kind
+      - audience
+      - body
+      - timezone
+      - when
+      description: '«Сейчас» sends at once (repeat none). Payment messages follow the payer rules: one financial message per payer a day, only confirmed adults.'
+    MessageRecipient:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - student
+          - parent
+          - payer
+        name:
+          type: string
+        studentNames:
+          type: array
+          items:
+            type: string
+        ok:
+          type: boolean
+        reason:
+          type: string
+          enum:
+          - unknown_age
+          - no_parent
+          - parent_pending
+          - parent_not_linked
+          - student_not_linked
+          - minor_self_payer
+          - no_payer
+          - paused
+          - report_off
+          - archived
+          - already_today
+          - no_debt
+          - claim_pending
+          - missing_value
+        recentAt:
+          type: string
+          format: date-time
+          description: Something was already sent to this recipient in the last 24 hours.
+        text:
+          type: string
+          description: The Telegram text this recipient gets.
+      required:
+      - key
+      - kind
+      - name
+      - studentNames
+      - ok
+    MessagePreview:
+      type: object
+      additionalProperties: false
+      properties:
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageRecipient'
+        count:
+          type: integer
+        skipped:
+          type: integer
+        firstAt:
+          type: string
+          format: date-time
+      required:
+      - recipients
+      - count
+      - skipped
+    MessageLogItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        kind:
+          type: string
+        recipientKind:
+          type: string
+          enum:
+          - student
+          - parent
+          - payer
+        recipient:
+          type: string
+        status:
+          type: string
+          enum:
+          - scheduled
+          - sent
+          - skipped
+          - failed
+          - unknown
+        error:
+          type: string
+        scheduleId:
+          type: string
+          format: uuid
+      required:
+      - id
+      - at
+      - kind
+      - recipientKind
+      - recipient
+      - status
+    Automation:
+      type: object
+      additionalProperties: false
+      properties:
+        lessonReminder:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+            minutesBefore:
+              type: integer
+              enum:
+              - 15
+              - 30
+              - 60
+              - 120
+              - 180
+              - 1440
+          required:
+          - enabled
+          - minutesBefore
+        homeworkNew:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+          required:
+          - enabled
+        homeworkDue:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+          required:
+          - enabled
+        homeworkOverdue:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+          required:
+          - enabled
+        noPractice:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+            days:
+              type: integer
+              minimum: 2
+              maximum: 14
+          required:
+          - enabled
+          - days
+        monthlyReport:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              type: boolean
+            time:
+              type: string
+          required:
+          - enabled
+          - time
+      required:
+      - lessonReminder
+      - homeworkNew
+      - homeworkDue
+      - homeworkOverdue
+      - noPractice
+      - monthlyReport
+    AutomationUpdate:
+      type: object
+      description: Only the named settings and fields change.
+      additionalProperties:
+        type: object
+    AutomationItem:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          enum:
+          - lessonReminder
+          - homeworkNew
+          - homeworkDue
+          - homeworkOverdue
+          - noPractice
+          - payments
+          - monthlyReport
+        enabled:
+          type: boolean
+        nextAt:
+          type: string
+          format: date-time
+        pause:
+          type: string
+          description: Why nothing goes out now.
+      required:
+      - key
+      - enabled
+    AutomationStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        settings:
+          $ref: '#/components/schemas/Automation'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutomationItem'
+      required:
+      - settings
+      - items
+    MonthMetrics:
+      type: object
+      additionalProperties: false
+      properties:
+        lessonsHeld:
+          type: integer
+        lessonsAttended:
+          type: integer
+        homeworkAssigned:
+          type: integer
+        homeworkDone:
+          type: integer
+        wordsNew:
+          type: integer
+        wordsLearned:
+          type: integer
+        wordsToReview:
+          type: integer
+        practiceDays:
+          type: integer
+        bestStreak:
+          type: integer
+        month:
+          type: string
+      required:
+      - month
+      description: A figure is left out when there is no data for it (never shown as 0).
+    MonthlyReport:
+      type: object
+      additionalProperties: false
+      properties:
+        month:
+          type: string
+          description: The month the next report covers, YYYY-MM.
+        sendOn:
+          type: string
+          format: date
+        comment:
+          type: string
+        enabled:
+          type: boolean
+        recipient:
+          $ref: '#/components/schemas/Recipient'
+        last:
+          type: object
+          additionalProperties: false
+          properties:
+            month:
+              type: string
+            status:
+              type: string
+              enum:
+              - planned
+              - sent
+              - skipped
+              - failed
+            reason:
+              type: string
+            at:
+              type: string
+              format: date-time
+            current:
+              $ref: '#/components/schemas/MonthMetrics'
+            previous:
+              $ref: '#/components/schemas/MonthMetrics'
+          required:
+          - month
+          - status
+      required:
+      - month
+      - sendOn
+      - comment
+      - enabled
+      - recipient
+    MonthlyReportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        comment:
+          type: string
+          maxLength: 1000
+      required:
+      - comment
   securitySchemes:
     Bearer:
       type: http

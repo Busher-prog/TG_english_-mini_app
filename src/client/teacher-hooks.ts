@@ -36,6 +36,13 @@ export const tkeys = {
   deck: (id: string) => ['t', 'deck', id] as const,
   cards: (id: string, filter: string) => ['t', 'cards', id, filter] as const,
   answers: (id: string, wordId: string) => ['t', 'answers', id, wordId] as const,
+  recipients: (id: string) => ['t', 'recipients', id] as const,
+  report: (id: string) => ['t', 'report', id] as const,
+  templates: ['t', 'templates'] as const,
+  scheduled: ['t', 'scheduled'] as const,
+  messageLog: ['t', 'message-log'] as const,
+  messagePreview: (body: unknown) => ['t', 'message-preview', body] as const,
+  automation: ['t', 'automation'] as const,
 };
 
 const call = <K extends OperationId>(op: K, args?: CallArgs<K>) => teacherApi().call(op, args);
@@ -148,6 +155,41 @@ export async function downloadExport(kind: 'students' | 'progress' | 'payments')
   a.download = r.filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function useRecipients(studentId: string) {
+  return useQuery({ queryKey: tkeys.recipients(studentId), queryFn: () => call('get_teacher_students_id_recipients', { path: { id: studentId } }) });
+}
+
+export function useStudentReport(studentId: string) {
+  return useQuery({ queryKey: tkeys.report(studentId), queryFn: () => call('get_teacher_students_id_report', { path: { id: studentId } }) });
+}
+
+export function useTemplates() {
+  return useQuery({ queryKey: tkeys.templates, queryFn: () => call('get_teacher_templates') });
+}
+
+export function useScheduled() {
+  return useQuery({ queryKey: tkeys.scheduled, queryFn: () => call('get_teacher_messages_scheduled') });
+}
+
+export function useMessageLog() {
+  return useQuery({ queryKey: tkeys.messageLog, queryFn: () => call('get_teacher_messages_log', { query: { limit: 200 } }) });
+}
+
+/** Who would get a message and what each sees; nothing is written. */
+export function useMessagePreview(body: CallArgs<'post_teacher_messages_preview'>['body'] | null) {
+  return useQuery({
+    queryKey: tkeys.messagePreview(body),
+    queryFn: () => call('post_teacher_messages_preview', { body: body! }),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export function useAutomation() {
+  return useQuery({ queryKey: tkeys.automation, queryFn: () => call('get_teacher_automation') });
 }
 
 export function useBrief(studentId: string) {

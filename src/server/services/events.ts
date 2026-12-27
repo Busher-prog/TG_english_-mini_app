@@ -37,6 +37,7 @@ interface EventRow {
   lesson_id: string | null;
   lesson_title: string | null;
   note: string;
+  meeting_url: string | null;
   weekdays: number[] | null;
   interval_weeks: number | null;
   until: string | null;
@@ -46,7 +47,7 @@ interface EventRow {
 
 const EVENT = `
   SELECT e.id, e.title, e.starts_at, e.duration_min, e.status, e.moved_from, e.series_id, e.group_id, g.name AS group_name,
-         e.lesson_id, COALESCE(l.published->>'title', l.draft->'content'->>'title') AS lesson_title, e.note,
+         e.lesson_id, COALESCE(l.published->>'title', l.draft->'content'->>'title') AS lesson_title, e.note, e.meeting_url,
          s.weekdays, s.interval_weeks, to_char(s.until, 'YYYY-MM-DD') AS until, s.timezone,
          COALESCE((SELECT json_agg(json_build_object('student_id', a.student_id, 'profile', st.profile, 'attendance', a.attendance, 'billing', a.billing)
                                    ORDER BY st.profile->>'firstName', a.student_id)
@@ -76,6 +77,7 @@ function toEvent(r: EventRow, now: Date): Event {
     ...(r.lesson_id ? { lessonId: r.lesson_id } : {}),
     ...(r.lesson_title ? { lessonTitle: r.lesson_title } : {}),
     note: r.note,
+    ...(r.meeting_url ? { meetingUrl: r.meeting_url } : {}),
     attendees: r.attendees.map((a) => ({ studentId: a.student_id, name: nameOf(a.profile), ...(a.attendance ? { attendance: a.attendance } : {}), ...(a.billing ? { billing: a.billing } : {}) })),
     needsConfirmation: r.status === 'scheduled' && ends <= now,
   };
@@ -85,6 +87,22 @@ function instant(v: unknown, what: string): Date {
   const d = typeof v === 'string' ? new Date(v) : null;
   if (!d || Number.isNaN(d.getTime())) throw fail(422, 'VALIDATION', `${what} must be a date and time`);
   return d;
+}
+
+/** An online lesson link: https only, so a child never opens an unexpected scheme. Empty clears it. */
+export function meetingUrl(v: unknown): string | null {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') throw fail(422, 'VALIDATION', 'Meeting link must be text');
+  const t = v.trim();
+  if (!t) return null;
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    throw fail(422, 'VALIDATION', 'Meeting link must be a https:// address');
+  }
+  if (u.protocol !== 'https:' || t.length > 500 || u.username || u.password) throw fail(422, 'VALIDATION', 'Meeting link must be a https:// address');
+  return u.toString();
 }
 
 function duration(v: unknown): number {
@@ -247,6 +265,7 @@ export async function createEvent(sql: Sql, teacherId: string, body: Partial<Eve
   const dur = duration(body.durationMin);
   const title = text(body.title, TITLE_MAX, 'Title');
   const note = text(body.note, NOTE_MAX, 'Note');
+  const meeting = meetingUrl(body.meetingUrl);
   const lessonId = await checkLesson(sql, teacherId, body.lessonId);
   if (body.groupId !== undefined && (typeof body.groupId !== 'string' || !UUID.test(body.groupId))) throw fail(404, 'NOT_FOUND', 'Group not found');
   const r = await recipients(sql, teacherId, { studentIds: body.studentIds ?? [], groupIds: body.groupId ? [body.groupId] : [] }, now);
@@ -256,6 +275,7 @@ export async function createEvent(sql: Sql, teacherId: string, body: Partial<Eve
 
   if (!body.repeat) {
     const id = (await insertEvent(sql, teacherId, { seriesId: null, title, startsAt, duration: dur, groupId, lessonId, note, studentIds }))!;
+    if (meeting) await sql.query('UPDATE learning.events SET meeting_url = $2 WHERE id = $1', [id, meeting]);
     return [await getEvent(sql, teacherId, id, now)];
   }
   const rule = checkRepeat(body.repeat, startsAt);
@@ -279,6 +299,7 @@ export async function createEvent(sql: Sql, teacherId: string, body: Partial<Eve
     await sql.query('UPDATE learning.event_series SET until = $2, generated_until = $2 WHERE id = $1', [s.id, end]);
   }
   if (lessonId && ids[0]) await sql.query('UPDATE learning.events SET lesson_id = $2 WHERE id = $1', [ids[0], lessonId]);
+  if (meeting && ids.length) await sql.query('UPDATE learning.events SET meeting_url = $2 WHERE id = ANY($1::uuid[])', [ids, meeting]);
   const { rows: created } = await sql.query<EventRow>(`${EVENT} WHERE e.id = ANY($1::uuid[]) ORDER BY e.starts_at`, [ids]);
   return created.map((x) => toEvent(x, now));
 }
@@ -290,6 +311,7 @@ export async function updateEvent(sql: Sql, teacherId: string, id: unknown, body
   const dur = duration(body.durationMin);
   const title = body.title === undefined ? e.title : text(body.title, TITLE_MAX, 'Title');
   const note = body.note === undefined ? e.note : text(body.note, NOTE_MAX, 'Note');
+  const meeting = body.meetingUrl === undefined ? e.meeting_url : meetingUrl(body.meetingUrl);
   const lessonId = body.lessonId === undefined ? e.lesson_id : await checkLesson(sql, teacherId, body.lessonId);
   const scope = body.scope ?? 'one';
   if (scope !== 'one' && scope !== 'following') throw fail(422, 'VALIDATION', 'scope is one or following');
@@ -300,9 +322,9 @@ export async function updateEvent(sql: Sql, teacherId: string, id: unknown, body
   if (changed && e.status !== 'scheduled') throw fail(409, 'NOT_PLANNED', 'Only a planned lesson can be moved. Set it back to planned first.');
   await sql.query(
     `UPDATE learning.events SET starts_at = $2, duration_min = $3, title = $4, note = $5, lesson_id = $6, updated_at = $7,
-            moved_from = CASE WHEN $8 THEN COALESCE(moved_from, starts_at) ELSE moved_from END
+            moved_from = CASE WHEN $8 THEN COALESCE(moved_from, starts_at) ELSE moved_from END, meeting_url = $9
       WHERE id = $1`,
-    [e.id, startsAt, dur, title, note, lessonId, now, moved],
+    [e.id, startsAt, dur, title, note, lessonId, now, moved, meeting],
   );
   if (scope === 'following' && e.series_id && e.timezone) {
     // Time of day, duration, title and note for the rest of the series; each keeps its own date.
@@ -315,8 +337,8 @@ export async function updateEvent(sql: Sql, teacherId: string, id: unknown, body
     for (const r of rows) {
       const next = zonedInstant(localDate(r.starts_at, e.timezone), time, e.timezone);
       await sql.query(
-        `UPDATE learning.events SET starts_at = $2, duration_min = $3, title = $4, note = $5, updated_at = $6 WHERE id = $1`,
-        [r.id, next, dur, title, note, now],
+        `UPDATE learning.events SET starts_at = $2, duration_min = $3, title = $4, note = $5, updated_at = $6, meeting_url = $7 WHERE id = $1`,
+        [r.id, next, dur, title, note, now, meeting],
       );
     }
   }
