@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { assertStudentRoom } from './plans';
 import type { Invite, Note, Profile, Settings, Student } from '@/client/types';
 import { checkProfile, defaultSettingsFor } from '@/domain/profile';
 import { STATUS_CHANGES, studentStatus, type StatusChange } from '@/domain/student-status';
@@ -82,6 +83,7 @@ export async function getStudent(sql: Sql, teacherId: string, id: unknown, now: 
 
 export async function createStudent(sql: Sql, teacherId: string, body: Profile | undefined, now: Date): Promise<Student> {
   const p = stored(checkProfile(body));
+  await assertStudentRoom(sql, teacherId);
   const { rows } = await sql.query<{ id: string }>(
     `INSERT INTO learning.students(teacher_id, profile, timezone, daily_limit, active, settings, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -112,6 +114,8 @@ export async function setStatus(sql: Sql, teacherId: string, id: unknown, body: 
   const next = body?.status as StatusChange;
   if (!STATUS_CHANGES.includes(next)) throw fail(422, 'VALIDATION', 'status must be active, paused or archived');
   const row = await one(sql, teacherId, id, now, true);
+  // Restoring an archived student takes a place in the plan again.
+  if (row.archived_at && next !== 'archived') await assertStudentRoom(sql, teacherId);
   await sql.query(
     `UPDATE learning.students
         SET active = $3, archived_at = CASE WHEN $4 THEN COALESCE(archived_at, $5) ELSE NULL END, status_changed_at = $5

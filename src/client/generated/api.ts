@@ -1697,6 +1697,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description My plan, limits, AI lessons left and the plans above. */
+        get: operations["get_teacher_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/plan/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description «Хочу этот тариф»: tells the platform owner, who switches the plan by hand. No payment is taken. */
+        post: operations["post_teacher_plan_requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Plans, prices, limits, AI model and budget. */
+        get: operations["get_owner_config"];
+        /** @description Changes any part of the config (validated; 422 VALIDATION). */
+        put: operations["put_owner_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description AI spend against the budget, generations, plans and product counts this month. */
+        get: operations["get_owner_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Teachers with plan, students, AI use and cost this month. */
+        get: operations["get_owner_teachers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/teachers/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Assigns a plan. Nothing is deleted on a downgrade. */
+        put: operations["put_owner_teachers_id_plan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/teachers/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds AI lessons (a bought pack or a gift); spent after the monthly ones. */
+        post: operations["post_owner_teachers_id_credits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description «Хочу тариф» requests, open first. */
+        get: operations["get_owner_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/requests/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Closes a request. */
+        post: operations["post_owner_requests_id_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3210,7 +3364,7 @@ export interface components {
         };
         WorkspaceSlot: {
             /** @enum {string} */
-            id: "next" | "schedule" | "inbox" | "practice" | "finance" | "tasks" | "quick";
+            id: "next" | "schedule" | "inbox" | "practice" | "finance" | "tasks" | "quick" | "ai";
             /**
              * @description Columns taken on a wide screen.
              * @enum {integer}
@@ -3467,6 +3621,173 @@ export interface components {
         };
         MonthlyReportInput: {
             comment: string;
+        };
+        /** @enum {string} */
+        PlanId: "free" | "essential" | "pro" | "expert";
+        /** @description Paid features by plan. Telegram, parents, reminders, calendar and basic finance are free on every plan. */
+        PlanFeatures: {
+            packages: boolean;
+            exports: boolean;
+            parentReports: boolean;
+            advancedFinance: boolean;
+            aiProgress: boolean;
+            branding: boolean;
+        };
+        PlanLimits: {
+            offered: boolean;
+            priceEurCents: number;
+            /** @description Active and paused students; null = no limit. Archived students never count. */
+            activeStudents: number | null;
+            /** @description AI lessons a month: one processed lesson (summary, notes, up to N cards) = one credit. */
+            aiLessons: number;
+            cardsPerLesson: number;
+            features: components["schemas"]["PlanFeatures"];
+        };
+        PlanOffer: components["schemas"]["PlanLimits"] & {
+            id: components["schemas"]["PlanId"];
+        };
+        AiPack: {
+            id: string;
+            lessons: number;
+            priceEurCents: number;
+        };
+        /** @description The teacher’s plan, limits and use. Limits are checked on the server (402 PLAN_LIMIT, AI_LIMIT, FEATURE_LOCKED). */
+        TeacherPlan: {
+            plan: components["schemas"]["PlanId"];
+            /** @description The platform owner (OWNER_EMAILS) sees the owner page. */
+            owner: boolean;
+            limits: components["schemas"]["PlanLimits"];
+            students: {
+                used: number;
+                limit: number | null;
+            };
+            ai: {
+                period: string;
+                /** Format: date */
+                renewsOn: string;
+                limit: number;
+                used: number;
+                purchased: number;
+                cards: number;
+                /** @description Lumi AI is switched on for the platform. */
+                available: boolean;
+            };
+            plans: components["schemas"]["PlanOffer"][];
+            packs: components["schemas"]["AiPack"][];
+            next: {
+                /** @enum {string|null} */
+                students: "free" | "essential" | "pro" | "expert" | null;
+                /** @enum {string|null} */
+                ai: "free" | "essential" | "pro" | "expert" | null;
+            };
+            requested: components["schemas"]["PlanId"][];
+        };
+        PlanRequestInput: {
+            plan: components["schemas"]["PlanId"];
+            /** @enum {string} */
+            reason?: "students" | "ai" | "feature" | "manual";
+        };
+        AiConfig: {
+            enabled: boolean;
+            model: string;
+            inputEurPerMTok: number;
+            outputEurPerMTok: number;
+            maxTranscriptChars: number;
+            maxOutputTokens: number;
+            maxAttempts: number;
+            teacherPerHour: number;
+            systemPerMinute: number;
+            dailyBudgetEur: number;
+            monthlyBudgetEur: number;
+        };
+        /** @description Prices, limits, AI model and budget. PUT accepts any part of it; missing fields keep their value. */
+        PlatformConfig: {
+            defaultPlan: components["schemas"]["PlanId"];
+            plans: {
+                free: components["schemas"]["PlanLimits"];
+                essential: components["schemas"]["PlanLimits"];
+                pro: components["schemas"]["PlanLimits"];
+                expert: components["schemas"]["PlanLimits"];
+            };
+            packs: components["schemas"]["AiPack"][];
+            ai: components["schemas"]["AiConfig"];
+        };
+        /** @description Any part of PlatformConfig. */
+        PlatformConfigUpdate: Record<string, never>;
+        OwnerOverview: {
+            period: string;
+            budget: {
+                today: number;
+                month: number;
+                dailyBudgetEur: number;
+                monthlyBudgetEur: number;
+            };
+            ai: {
+                total: number;
+                succeeded: number;
+                failed: number;
+                costEur: number;
+                avgCostEur?: number;
+                avgInputTokens?: number;
+                avgOutputTokens?: number;
+                cards: number;
+            };
+            plans: {
+                free: number;
+                essential: number;
+                pro: number;
+                expert: number;
+            };
+            /** @description Price of the plans assigned to teachers by hand. Not revenue: no payment is taken yet. */
+            assignedMrrCents: number;
+            product: {
+                teachers: number;
+                students: number;
+                parents: number;
+                linked: number;
+            };
+        };
+        OwnerTeacher: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            plan: components["schemas"]["PlanId"];
+            assigned: boolean;
+            note?: string;
+            /** Format: date-time */
+            createdAt: string;
+            students: number;
+            studentLimit: number | null;
+            aiUsed: number;
+            aiLimit: number;
+            purchased: number;
+            costEur: number;
+            requested: components["schemas"]["PlanId"][];
+        };
+        TeacherPlanInput: {
+            plan: components["schemas"]["PlanId"];
+            note?: string;
+        };
+        CreditGrantInput: {
+            lessons: number;
+            reason: string;
+        };
+        OwnerRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            teacherId: string;
+            email: string;
+            plan: components["schemas"]["PlanId"];
+            reason: string;
+            /** @enum {string} */
+            status: "open" | "done" | "dismissed";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        RequestResolveInput: {
+            /** @enum {string} */
+            status: "done" | "dismissed";
         };
     };
     responses: never;
@@ -8000,6 +8321,344 @@ export interface operations {
                 };
             };
             /** @description 400, 401, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherPlan"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_plan_requests: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_owner_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformConfig"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_owner_config: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformConfig"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_owner_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerOverview"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_owner_teachers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerTeacher"][];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_owner_teachers_id_plan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_owner_teachers_id_credits: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditGrantInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_owner_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnerRequest"][];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_owner_requests_id_resolve: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        ok: true;
+                    };
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
             default: {
                 headers: {
                     [name: string]: unknown;

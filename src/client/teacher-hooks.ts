@@ -43,6 +43,8 @@ export const tkeys = {
   messageLog: ['t', 'message-log'] as const,
   messagePreview: (body: unknown) => ['t', 'message-preview', body] as const,
   automation: ['t', 'automation'] as const,
+  plan: ['t', 'plan'] as const,
+  owner: (part: string) => ['t', 'owner', part] as const,
 };
 
 const call = <K extends OperationId>(op: K, args?: CallArgs<K>) => teacherApi().call(op, args);
@@ -190,6 +192,24 @@ export function useMessagePreview(body: CallArgs<'post_teacher_messages_preview'
 
 export function useAutomation() {
   return useQuery({ queryKey: tkeys.automation, queryFn: () => call('get_teacher_automation') });
+}
+
+/** The teacher’s plan, limits and AI lessons left (limits are enforced on the server). */
+export function usePlan() {
+  return useQuery({ queryKey: tkeys.plan, queryFn: () => call('get_teacher_plan'), staleTime: 30_000 });
+}
+
+export function useOwnerConfig() {
+  return useQuery({ queryKey: tkeys.owner('config'), queryFn: () => call('get_owner_config'), refetchOnWindowFocus: false });
+}
+export function useOwnerOverview() {
+  return useQuery({ queryKey: tkeys.owner('overview'), queryFn: () => call('get_owner_overview') });
+}
+export function useOwnerTeachers() {
+  return useQuery({ queryKey: tkeys.owner('teachers'), queryFn: () => call('get_owner_teachers') });
+}
+export function useOwnerRequests() {
+  return useQuery({ queryKey: tkeys.owner('requests'), queryFn: () => call('get_owner_requests') });
 }
 
 export function useBrief(studentId: string) {

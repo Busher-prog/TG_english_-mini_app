@@ -42,9 +42,15 @@ export function useFormat() {
 }
 
 /** Error text for the teacher: the server's message, or a generic one in the cabinet language. */
+/** Answers the cabinet words itself (the server's message is English); the plan dialog explains the rest. */
+const LOCAL_ERRORS = ['PLAN_LIMIT', 'AI_LIMIT', 'FEATURE_LOCKED', 'AI_BUDGET', 'AI_DISABLED', 'RATE_LIMITED'];
+
 export function useErrorText() {
   const { t } = useCabinet();
-  return (e: unknown) => (isApiError(e) && e.message ? e.message : t('common.error'));
+  return (e: unknown) => {
+    if (isApiError(e) && LOCAL_ERRORS.includes(e.code)) return t(`err.${e.code}` as CabinetKey);
+    return isApiError(e) && e.message ? e.message : t('common.error');
+  };
 }
 
 export function CabinetFailed({ error, onRetry }: { error: unknown; onRetry?: () => void }) {

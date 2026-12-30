@@ -7,6 +7,8 @@ import * as reminders from './services/reminders';
 import * as automation from './services/automation';
 import * as billing from './services/billing';
 import * as outreach from './services/outreach';
+import * as owner from './services/owner';
+import * as plans from './services/plans';
 import * as recipients from './services/recipients';
 import * as decks from './services/decks';
 import * as events from './services/events';
@@ -33,6 +35,9 @@ export interface TeacherContext {
   /** Address the request came to; links and the webhook are built from it unless APP_URL is set. */
   origin: string;
   bot: Bot | null;
+  /** The platform owner (OWNER_EMAILS). */
+  owner: boolean;
+  email: string;
   /** X-Version header (lesson drafts). */
   version?: number;
 }
@@ -123,7 +128,7 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_reminders_test: (c) => reminders.testReminder(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_imports_preview: (c) => imports.previewImport(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_imports_id_commit: (c) => imports.commitImport(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
-  get_teacher_exports_kind: (c) => exportCsv(c.sql, c.teacherId, c.path.kind, c.now),
+  get_teacher_exports_kind: async (c) => (await plans.assertFeature(c.sql, c.teacherId, 'exports'), exportCsv(c.sql, c.teacherId, c.path.kind, c.now)),
   get_teacher_students_id_billing: (c) => billing.studentBilling(c.sql, c.teacherId, c.path.id, c.now),
   put_teacher_students_id_plan: (c) => billing.setPlan(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   get_teacher_payers: (c) => billing.listPayers(c.sql, c.teacherId),
@@ -136,7 +141,9 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_charges_id_void: (c) => billing.voidCharge(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   post_teacher_payments: (c) => billing.createPayment(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_payments_id_void: (c) => billing.voidPayment(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
-  post_teacher_packages: (c) => billing.createPackage(c.sql, c.teacherId, c.body as never, c.now),
+  post_teacher_packages: async (c) => (await plans.assertFeature(c.sql, c.teacherId, 'packages'), billing.createPackage(c.sql, c.teacherId, c.body as never, c.now)),
+  get_teacher_plan: (c) => plans.teacherPlan(c.sql, c.teacherId, c.owner, c.now),
+  post_teacher_plan_requests: (c) => plans.requestPlan(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_packages_id_close: (c) => billing.closePackage(c.sql, c.teacherId, c.path.id, c.now),
   post_teacher_payment_claims_id_resolve: (c) => billing.resolveClaim(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   get_teacher_events: (c) => events.listEvents(c.sql, c.teacherId, { from: c.query.from, to: c.query.to, studentId: c.query.studentId, groupId: c.query.groupId }, c.now),
@@ -173,3 +180,15 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
 
 /** Writes whose response must not be replayed from the idempotency cache. */
 export const UNCACHED: ReadonlySet<OperationId> = new Set(['post_teacher_students_id_invite', 'post_teacher_telegram_link', 'post_teacher_telegram_webhook', 'post_files']);
+
+/** The platform owner’s operations (tag owner): plans, limits, AI budget, teachers, requests. */
+export const ownerHandlers: Partial<Record<OperationId, Handler>> = {
+  get_owner_config: (c) => plans.loadConfig(c.sql),
+  put_owner_config: (c) => plans.saveConfig(c.sql, c.body, c.email, c.now),
+  get_owner_overview: (c) => owner.overview(c.sql, c.now),
+  get_owner_teachers: (c) => owner.listTeachers(c.sql, c.now),
+  put_owner_teachers_id_plan: (c) => owner.setTeacherPlan(c.sql, c.path.id, c.body as never, c.email, c.now),
+  post_owner_teachers_id_credits: (c) => owner.grantCredits(c.sql, c.path.id, c.body as never, c.email, c.now),
+  get_owner_requests: (c) => owner.listRequests(c.sql),
+  post_owner_requests_id_resolve: (c) => owner.resolveRequest(c.sql, c.path.id, c.body as never, c.now),
+};

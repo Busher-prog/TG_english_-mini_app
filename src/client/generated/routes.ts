@@ -134,6 +134,16 @@ export const routes = {
   put_teacher_automation: { method: 'PUT', path: '/teacher/automation', role: 'teacher' },
   get_teacher_students_id_report: { method: 'GET', path: '/teacher/students/{id}/report', role: 'teacher' },
   put_teacher_students_id_report: { method: 'PUT', path: '/teacher/students/{id}/report', role: 'teacher' },
+  get_teacher_plan: { method: 'GET', path: '/teacher/plan', role: 'teacher' },
+  post_teacher_plan_requests: { method: 'POST', path: '/teacher/plan/requests', role: 'teacher' },
+  get_owner_config: { method: 'GET', path: '/owner/config', role: 'owner' },
+  put_owner_config: { method: 'PUT', path: '/owner/config', role: 'owner' },
+  get_owner_overview: { method: 'GET', path: '/owner/overview', role: 'owner' },
+  get_owner_teachers: { method: 'GET', path: '/owner/teachers', role: 'owner' },
+  put_owner_teachers_id_plan: { method: 'PUT', path: '/owner/teachers/{id}/plan', role: 'owner' },
+  post_owner_teachers_id_credits: { method: 'POST', path: '/owner/teachers/{id}/credits', role: 'owner' },
+  get_owner_requests: { method: 'GET', path: '/owner/requests', role: 'owner' },
+  post_owner_requests_id_resolve: { method: 'POST', path: '/owner/requests/{id}/resolve', role: 'owner' },
 } as const;
 
 export type OperationId = keyof typeof routes;

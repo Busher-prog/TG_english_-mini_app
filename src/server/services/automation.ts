@@ -1,4 +1,5 @@
 import type { AutomationStatus, MonthlyReport, MonthMetrics } from '@/client/types';
+import { hasFeature } from './plans';
 import { checkAutomation, readAutomation, type Automation } from '@/domain/automation';
 import { bestStreak, qualifies } from '@/domain/streak';
 import { localDate, localTime, zonedInstant } from '@/domain/time';
@@ -221,6 +222,8 @@ const reportKey = (studentId: string, month: string) => `report/${studentId}/${m
 export async function planMonthlyReports(sql: Sql, now: Date): Promise<number> {
   let n = 0;
   for (const [teacherId, a] of await teachersWith(sql, 'monthlyReport')) {
+    // Automatic reports to parents are part of the paid plans (business model §4).
+    if (!(await hasFeature(sql, teacherId, 'parentReports'))) continue;
     const list = (await studentsForRecipients(sql, teacherId)).filter((s) => !s.archived_at);
     if (!list.length) continue;
     const payers = await payerMap(sql, teacherId);

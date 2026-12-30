@@ -9,6 +9,7 @@ import { useAdminTheme, type Theme } from '@/components/teacher/provider';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/segmented';
 import { supabaseBrowser } from '@/lib/supabase-browser';
+import { PlanPanelBody } from '@/components/cabinet/plan';
 import { AutomationPanel } from './automation-panel';
 import { TelegramPanel } from './telegram-panel';
 
@@ -46,6 +47,11 @@ export default function SettingsPage() {
         </Panel>
         <TelegramPanel />
         <AutomationPanel />
+        <Panel title={t('plan.title')}>
+          <div id="plan" className="scroll-mt-24">
+            <PlanPanelBody />
+          </div>
+        </Panel>
         <Panel title={t('settings.language')}>
           <Segmented ariaLabel={t('settings.language')} value={locale} onChange={setLocale} options={CABINET_LOCALES.map((l) => ({ value: l.id, label: l.label }))} className="mx-0 px-0" />
         </Panel>
