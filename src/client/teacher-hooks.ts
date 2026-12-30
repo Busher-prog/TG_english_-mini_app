@@ -53,8 +53,16 @@ export function useDashboard() {
   return useQuery({ queryKey: tkeys.dashboard, queryFn: () => call('get_teacher_dashboard') });
 }
 
+/** How often an open invite is checked: a student who just tapped the link appears within this time. */
+const INVITE_POLL_MS = 10_000;
+
 export function useStudents() {
-  return useQuery({ queryKey: tkeys.students, queryFn: () => call('get_teacher_students', { query: { limit: 100 } }) });
+  // While an invite is open the list refreshes itself, so «Подключён» shows up without a reload.
+  return useQuery({
+    queryKey: tkeys.students,
+    queryFn: () => call('get_teacher_students', { query: { limit: 100 } }),
+    refetchInterval: (q) => (q.state.data?.some((s) => s.status === 'invited') ? INVITE_POLL_MS : false),
+  });
 }
 
 export function useGroups() {
@@ -62,7 +70,11 @@ export function useGroups() {
 }
 
 export function useStudent(id: string) {
-  return useQuery({ queryKey: tkeys.student(id), queryFn: () => call('get_teacher_students_id', { path: { id } }) });
+  return useQuery({
+    queryKey: tkeys.student(id),
+    queryFn: () => call('get_teacher_students_id', { path: { id } }),
+    refetchInterval: (q) => (q.state.data?.status === 'invited' ? INVITE_POLL_MS : false),
+  });
 }
 
 export function useNotes(id: string) {

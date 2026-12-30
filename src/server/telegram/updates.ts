@@ -1,3 +1,4 @@
+import { enqueue } from '../outbox';
 import { isApiError } from '@/client/errors';
 import type { Sql } from '../db';
 import { teacherReply, teacherThread } from '../services/threads';
@@ -101,6 +102,7 @@ export async function handleUpdate(sql: Sql, update: Update, now: Date, appUrl: 
 
 interface InviteRow {
   student_id: string;
+  teacher_id: string;
   expires_at: Date;
   used_at: Date | null;
   telegram_id: string | null;
@@ -111,7 +113,7 @@ interface InviteRow {
 
 async function invite(sql: Sql, token: string, lock: boolean): Promise<InviteRow | undefined> {
   const { rows } = await sql.query<InviteRow>(
-    `SELECT i.student_id, i.expires_at, i.used_at, s.telegram_id, s.active, s.archived_at, s.settings->>'ui' AS ui
+    `SELECT i.student_id, s.teacher_id, i.expires_at, i.used_at, s.telegram_id, s.active, s.archived_at, s.settings->>'ui' AS ui
        FROM learning.invitations i JOIN learning.students s ON s.id = i.student_id
       WHERE i.token_hash = $1${lock ? ' FOR UPDATE OF i, s' : ''}`,
     [hashToken(token)],
@@ -157,7 +159,9 @@ async function acceptInvite(sql: Sql, cb: TgCallback, token: string, now: Date, 
   if (problem === 'inviteAlready') return edit(t.inviteAlready, openButton(locale, appUrl));
   if (problem) return edit(t[problem] as string);
 
-  await sql.query('UPDATE learning.students SET telegram_id = $2, status_changed_at = $3 WHERE id = $1', [row!.student_id, cb.from.id, now]);
+  await sql.query('UPDATE learning.students SET telegram_id = $2, status_changed_at = $3, linked_at = $3 WHERE id = $1', [row!.student_id, cb.from.id, now]);
+  // The teacher learns at once that the invite worked (sent after commit; skipped if their Telegram is not linked).
+  await enqueue(sql, { teacherId: row!.teacher_id }, `student_linked/${row!.student_id}/${now.getTime()}`, { kind: 'student_linked', studentId: row!.student_id }, now);
   await sql.query('UPDATE learning.invitations SET used_at = $2 WHERE token_hash = $1', [hashToken(token), now]);
   await sql.query('DELETE FROM learning.invitations WHERE student_id = $1 AND used_at IS NULL', [row!.student_id]);
   return edit(t.inviteDone, openButton(locale, appUrl));

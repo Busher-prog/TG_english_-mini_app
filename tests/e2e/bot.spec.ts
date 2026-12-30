@@ -133,3 +133,30 @@ test('invite → bind in Telegram → Mini App → question → answer from Tele
   await expect(kidPage.getByTestId('access-screen')).toHaveAttribute('data-problem', 'PROFILE_INACTIVE');
   await kidContext.close();
 });
+
+test('the teacher sees the student connect without reloading: status, «Новый», a notice', async ({ page, context, request }) => {
+  await teacher(context);
+  const kid = 700_000_000 + Math.floor(Math.random() * 1_000_000);
+  // The cabinet remembers what it has already shown, so the first visit pops nothing up.
+  await page.goto('/teacher/students');
+  const created = await page.request.post('/api/v1/teacher/students', {
+    headers: { 'Idempotency-Key': randomUUID() },
+    data: { firstName: 'Лина', level: 'A2', native: 'uk', ui: 'uk', timezone: 'Europe/Kyiv', dailyLimit: 10, active: true },
+  });
+  const { id } = (await created.json()) as { id: string };
+  await page.goto(`/teacher/students/${id}`);
+  await page.getByRole('button', { name: 'Получить ссылку-приглашение' }).click();
+  const url = await page.getByTestId('invite-url').inputValue();
+  await expect(page.getByTestId('status').first()).toHaveText('Приглашён');
+
+  // The student opens the link and confirms in Telegram, while the teacher's page stays open.
+  const token = new URL(url).searchParams.get('start')!;
+  expect((await webhook(request, say(kid, `/start ${token}`))).ok()).toBe(true);
+  expect((await webhook(request, press(kid, `i:${token}`))).ok()).toBe(true);
+
+  await expect(page.getByTestId('status').first()).toHaveText('Подключён', { timeout: 20_000 });
+  await expect(page.getByTestId('linked-at')).toContainText('подключён');
+  await expect(page.getByText('Лина подключился(лась) к Lumi')).toBeVisible();
+  await page.goto('/teacher/students');
+  await expect(page.getByRole('row').filter({ hasText: 'Лина' }).getByTestId('linked-new')).toHaveText('Новый');
+});

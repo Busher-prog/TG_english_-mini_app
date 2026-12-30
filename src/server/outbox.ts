@@ -48,6 +48,8 @@ export type OutboxEvent =
   | { kind: 'claim_rejected'; claimId: string }
   /** To the teacher: a parent opened their link and waits for confirmation. */
   | { kind: 'parent_linked'; payerId: string }
+  /** To the teacher: a student opened the invite and connected Telegram. */
+  | { kind: 'student_linked'; studentId: string }
   /** To the parent: the teacher confirmed their Telegram. */
   | { kind: 'parent_confirmed'; payerId: string }
   /**
@@ -184,6 +186,7 @@ async function compose(pool: pg.Pool, row: Row, now: Date, appUrl: string): Prom
   if (e.kind === 'claim') return composeClaim(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'claim_rejected') return composeClaimRejected(pool, e, now);
   if (e.kind === 'parent_linked') return composeParentLinked(pool, row.teacher_id, e, appUrl);
+  if (e.kind === 'student_linked') return composeStudentLinked(pool, row.teacher_id, e, appUrl);
   if (e.kind === 'parent_confirmed') return composeToParent(pool, row.payer_id, now, (t) => t.parentConfirmed);
   if (e.kind === 'note' && row.payer_id) return e.text ? composeToParent(pool, row.payer_id, now, () => e.text!) : { skip: 'empty' };
   if (e.kind === 'report') return composeReport(pool, row, e, now, appUrl);
@@ -381,6 +384,21 @@ async function composeParentLinked(pool: pg.Pool, teacherId: string | null, e: E
   if (!to) return { skip: 'teacher not linked' };
   const keyboard = appUrl.startsWith('https://') ? [[{ text: to.t.cabinetButton, url: p.student_ids[0] ? `${appUrl}/teacher/students/${p.student_ids[0]}` : `${appUrl}/teacher/payments` }]] : [];
   return { send: { chat_id: to.chat, text: to.t.parentLinked(p.name), reply_markup: { inline_keyboard: keyboard } } };
+}
+
+async function composeStudentLinked(pool: pg.Pool, teacherId: string | null, e: Extract<OutboxEvent, { kind: 'student_linked' }>, appUrl: string): Promise<Plan> {
+  const { rows } = await pool.query<{ first: string | null; last: string | null; telegram_id: string | null }>(
+    "SELECT profile->>'firstName' AS first, profile->>'lastName' AS last, telegram_id FROM learning.students WHERE id = $1 AND teacher_id = $2",
+    [e.studentId, teacherId],
+  );
+  const s = rows[0];
+  if (!s) return { skip: 'student deleted' };
+  if (!s.telegram_id) return { skip: 'not linked' };
+  const to = await teacherChat(pool, teacherId);
+  if (!to) return { skip: 'teacher not linked' };
+  const name = [s.first, s.last].filter(Boolean).join(' ');
+  const keyboard = appUrl.startsWith('https://') ? [[{ text: to.t.cabinetButton, url: `${appUrl}/teacher/students/${e.studentId}` }]] : [];
+  return { send: { chat_id: to.chat, text: to.t.studentLinked(name), reply_markup: { inline_keyboard: keyboard } } };
 }
 
 /** To a parent's own chat: confirmed by the teacher, not paused, out of the teacher's quiet window. */

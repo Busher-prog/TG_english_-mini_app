@@ -9,6 +9,7 @@ import { Avatar, Loading, fullName } from '@/components/teacher/common';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
 import { useCabinet, type CabinetKey } from './i18n';
+import { LinkedWatcher } from './linked';
 import { UpgradeHost } from './plan';
 import { StatusBadge } from './ui';
 
@@ -91,6 +92,7 @@ export function CabinetShell({ children }: { children: React.ReactNode }) {
       <main className={cn('mx-auto w-full flex-1', fullWidth(path) ? '' : 'w-[92%] max-w-[1550px] py-8 max-sm:w-full max-sm:px-4 max-sm:py-5')}>
         <Suspense fallback={<Loading rows={5} height="h-16" />}>{children}</Suspense>
         <UpgradeHost />
+        <LinkedWatcher />
       </main>
     </div>
   );

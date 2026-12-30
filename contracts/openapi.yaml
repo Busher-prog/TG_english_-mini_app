@@ -4682,6 +4682,10 @@ components:
         inviteExpiresAt:
           type: string
           format: date-time
+        linkedAt:
+          type: string
+          format: date-time
+          description: When the student connected Telegram through the invite.
         createdAt:
           type: string
           format: date-time
