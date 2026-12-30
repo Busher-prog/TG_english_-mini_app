@@ -4098,6 +4098,314 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MonthlyReportInput'
+  /teacher/plan:
+    get:
+      operationId: get_teacher_plan
+      description: My plan, limits, AI lessons left and the plans above.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherPlan'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/plan/requests:
+    post:
+      operationId: post_teacher_plan_requests
+      description: '«Хочу этот тариф»: tells the platform owner, who switches the plan by hand. No payment is taken.'
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - ok
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanRequestInput'
+  /owner/config:
+    get:
+      operationId: get_owner_config
+      description: Plans, prices, limits, AI model and budget.
+      tags:
+      - owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformConfig'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: put_owner_config
+      description: Changes any part of the config (validated; 422 VALIDATION).
+      tags:
+      - owner
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformConfig'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformConfigUpdate'
+  /owner/overview:
+    get:
+      operationId: get_owner_overview
+      description: AI spend against the budget, generations, plans and product counts this month.
+      tags:
+      - owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerOverview'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /owner/teachers:
+    get:
+      operationId: get_owner_teachers
+      description: Teachers with plan, students, AI use and cost this month.
+      tags:
+      - owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnerTeacher'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /owner/teachers/{id}/plan:
+    put:
+      operationId: put_owner_teachers_id_plan
+      description: Assigns a plan. Nothing is deleted on a downgrade.
+      tags:
+      - owner
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - ok
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherPlanInput'
+  /owner/teachers/{id}/credits:
+    post:
+      operationId: post_owner_teachers_id_credits
+      description: Adds AI lessons (a bought pack or a gift); spent after the monthly ones.
+      tags:
+      - owner
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - ok
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditGrantInput'
+  /owner/requests:
+    get:
+      operationId: get_owner_requests
+      description: «Хочу тариф» requests, open first.
+      tags:
+      - owner
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OwnerRequest'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /owner/requests/{id}/resolve:
+    post:
+      operationId: post_owner_requests_id_resolve
+      description: Closes a request.
+      tags:
+      - owner
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  ok:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - ok
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestResolveInput'
 components:
   schemas:
     Error:
@@ -7861,7 +8169,489 @@ components:
           maxLength: 1000
       required:
       - comment
+    PlanId:
+      type: string
+      enum:
+      - free
+      - essential
+      - pro
+      - expert
+    PlanFeatures:
+      type: object
+      additionalProperties: false
+      properties:
+        packages:
+          type: boolean
+        exports:
+          type: boolean
+        parentReports:
+          type: boolean
+        advancedFinance:
+          type: boolean
+        aiProgress:
+          type: boolean
+        branding:
+          type: boolean
+      required:
+      - packages
+      - exports
+      - parentReports
+      - advancedFinance
+      - aiProgress
+      - branding
+      description: Paid features by plan. Telegram, parents, reminders, calendar and basic finance are free on every plan.
+    PlanLimits:
+      type: object
+      additionalProperties: false
+      properties:
+        offered:
+          type: boolean
+        priceEurCents:
+          type: integer
+        activeStudents:
+          type: integer
+          nullable: true
+          description: Active and paused students; null = no limit. Archived students never count.
+        aiLessons:
+          type: integer
+          description: 'AI lessons a month: one processed lesson (summary, notes, up to N cards) = one credit.'
+        cardsPerLesson:
+          type: integer
+        features:
+          $ref: '#/components/schemas/PlanFeatures'
+      required:
+      - offered
+      - priceEurCents
+      - activeStudents
+      - aiLessons
+      - cardsPerLesson
+      - features
+    PlanOffer:
+      allOf:
+      - $ref: '#/components/schemas/PlanLimits'
+      - type: object
+        additionalProperties: false
+        properties:
+          id:
+            $ref: '#/components/schemas/PlanId'
+        required:
+        - id
+    AiPack:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        lessons:
+          type: integer
+        priceEurCents:
+          type: integer
+      required:
+      - id
+      - lessons
+      - priceEurCents
+    TeacherPlan:
+      type: object
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        owner:
+          type: boolean
+          description: The platform owner (OWNER_EMAILS) sees the owner page.
+        limits:
+          $ref: '#/components/schemas/PlanLimits'
+        students:
+          type: object
+          additionalProperties: false
+          properties:
+            used:
+              type: integer
+            limit:
+              type: integer
+              nullable: true
+          required:
+          - used
+          - limit
+        ai:
+          type: object
+          additionalProperties: false
+          properties:
+            period:
+              type: string
+            renewsOn:
+              type: string
+              format: date
+            limit:
+              type: integer
+            used:
+              type: integer
+            purchased:
+              type: integer
+            cards:
+              type: integer
+            available:
+              type: boolean
+              description: Lumi AI is switched on for the platform.
+          required:
+          - period
+          - renewsOn
+          - limit
+          - used
+          - purchased
+          - cards
+          - available
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanOffer'
+        packs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPack'
+        next:
+          type: object
+          additionalProperties: false
+          properties:
+            students:
+              type: string
+              enum:
+              - free
+              - essential
+              - pro
+              - expert
+              nullable: true
+            ai:
+              type: string
+              enum:
+              - free
+              - essential
+              - pro
+              - expert
+              nullable: true
+          required:
+          - students
+          - ai
+        requested:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanId'
+      required:
+      - plan
+      - owner
+      - limits
+      - students
+      - ai
+      - plans
+      - packs
+      - next
+      - requested
+      description: The teacher’s plan, limits and use. Limits are checked on the server (402 PLAN_LIMIT, AI_LIMIT, FEATURE_LOCKED).
+    PlanRequestInput:
+      type: object
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        reason:
+          type: string
+          enum:
+          - students
+          - ai
+          - feature
+          - manual
+      required:
+      - plan
+    AiConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        model:
+          type: string
+        inputEurPerMTok:
+          type: number
+        outputEurPerMTok:
+          type: number
+        maxTranscriptChars:
+          type: integer
+        maxOutputTokens:
+          type: integer
+        maxAttempts:
+          type: integer
+        teacherPerHour:
+          type: integer
+        systemPerMinute:
+          type: integer
+        dailyBudgetEur:
+          type: number
+        monthlyBudgetEur:
+          type: number
+      required:
+      - enabled
+      - model
+      - inputEurPerMTok
+      - outputEurPerMTok
+      - maxTranscriptChars
+      - maxOutputTokens
+      - maxAttempts
+      - teacherPerHour
+      - systemPerMinute
+      - dailyBudgetEur
+      - monthlyBudgetEur
+    PlatformConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        defaultPlan:
+          $ref: '#/components/schemas/PlanId'
+        plans:
+          type: object
+          additionalProperties: false
+          properties:
+            free:
+              $ref: '#/components/schemas/PlanLimits'
+            essential:
+              $ref: '#/components/schemas/PlanLimits'
+            pro:
+              $ref: '#/components/schemas/PlanLimits'
+            expert:
+              $ref: '#/components/schemas/PlanLimits'
+          required:
+          - free
+          - essential
+          - pro
+          - expert
+        packs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPack'
+        ai:
+          $ref: '#/components/schemas/AiConfig'
+      required:
+      - defaultPlan
+      - plans
+      - packs
+      - ai
+      description: Prices, limits, AI model and budget. PUT accepts any part of it; missing fields keep their value.
+    PlatformConfigUpdate:
+      type: object
+      description: Any part of PlatformConfig.
+    OwnerOverview:
+      type: object
+      additionalProperties: false
+      properties:
+        period:
+          type: string
+        budget:
+          type: object
+          additionalProperties: false
+          properties:
+            today:
+              type: number
+            month:
+              type: number
+            dailyBudgetEur:
+              type: number
+            monthlyBudgetEur:
+              type: number
+          required:
+          - today
+          - month
+          - dailyBudgetEur
+          - monthlyBudgetEur
+        ai:
+          type: object
+          additionalProperties: false
+          properties:
+            total:
+              type: integer
+            succeeded:
+              type: integer
+            failed:
+              type: integer
+            costEur:
+              type: number
+            avgCostEur:
+              type: number
+            avgInputTokens:
+              type: integer
+            avgOutputTokens:
+              type: integer
+            cards:
+              type: integer
+          required:
+          - total
+          - succeeded
+          - failed
+          - costEur
+          - cards
+        plans:
+          type: object
+          additionalProperties: false
+          properties:
+            free:
+              type: integer
+            essential:
+              type: integer
+            pro:
+              type: integer
+            expert:
+              type: integer
+          required:
+          - free
+          - essential
+          - pro
+          - expert
+        assignedMrrCents:
+          type: integer
+          description: 'Price of the plans assigned to teachers by hand. Not revenue: no payment is taken yet.'
+        product:
+          type: object
+          additionalProperties: false
+          properties:
+            teachers:
+              type: integer
+            students:
+              type: integer
+            parents:
+              type: integer
+            linked:
+              type: integer
+          required:
+          - teachers
+          - students
+          - parents
+          - linked
+      required:
+      - period
+      - budget
+      - ai
+      - plans
+      - assignedMrrCents
+      - product
+    OwnerTeacher:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        assigned:
+          type: boolean
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        students:
+          type: integer
+        studentLimit:
+          type: integer
+          nullable: true
+        aiUsed:
+          type: integer
+        aiLimit:
+          type: integer
+        purchased:
+          type: integer
+        costEur:
+          type: number
+        requested:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanId'
+      required:
+      - id
+      - email
+      - plan
+      - assigned
+      - createdAt
+      - students
+      - studentLimit
+      - aiUsed
+      - aiLimit
+      - purchased
+      - costEur
+      - requested
+    TeacherPlanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        note:
+          type: string
+          maxLength: 300
+      required:
+      - plan
+    CreditGrantInput:
+      type: object
+      additionalProperties: false
+      properties:
+        lessons:
+          type: integer
+          minimum: 1
+          maximum: 10000
+        reason:
+          type: string
+          maxLength: 200
+      required:
+      - lessons
+      - reason
+    OwnerRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        teacherId:
+          type: string
+          format: uuid
+        email:
+          type: string
+        plan:
+          $ref: '#/components/schemas/PlanId'
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - done
+          - dismissed
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - teacherId
+      - email
+      - plan
+      - reason
+      - status
+      - createdAt
+    RequestResolveInput:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - done
+          - dismissed
+      required:
+      - status
   securitySchemes:
     Bearer:
       type: http
       scheme: bearer
+tags:
+- name: owner
+  description: 'Platform owner (OWNER_EMAILS): plans, limits, AI budget.'

@@ -8,6 +8,7 @@ import { planPaymentReminders } from '@/server/services/reminders';
 import { cleanupFiles } from '@/server/services/files';
 import { planAutomation, planMonthlyReports } from '@/server/services/automation';
 import { runScheduled } from '@/server/services/outreach';
+import { expireStale } from '@/server/services/ai-credits';
 import { getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
 import { secretMatches } from '@/server/telegram/webhook';
@@ -42,6 +43,8 @@ async function tick(request: NextRequest) {
   const scheduled = await tx((sql) => runScheduled(sql, now));
   const automated = await tx((sql) => planAutomation(sql, now));
   const reports = await tx((sql) => planMonthlyReports(sql, now));
+  // AI generations that never finished give their credit and budget back.
+  const aiExpired = await tx((sql) => expireStale(sql, now));
   const base = appUrl(request.nextUrl.origin);
   const bot = getBot();
   const total = { sent: 0, skipped: 0, failed: 0, postponed: 0 };
@@ -51,7 +54,7 @@ async function tick(request: NextRequest) {
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += r[k];
     if (r.sent + r.skipped + r.failed + r.postponed < 25) break;
   }
-  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, reminded, scheduled, automated, reports, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, reminded, scheduled, automated, reports, aiExpired, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export const GET = tick;

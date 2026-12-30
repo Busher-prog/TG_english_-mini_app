@@ -8,7 +8,8 @@ import { deliverDue } from '@/server/outbox';
 import { authenticate, login } from '@/server/services/student-app';
 import { ensureTeacher } from '@/server/services/teachers';
 import { studentHandlers } from '@/server/student-handlers';
-import { teacherHandlers, UNCACHED } from '@/server/teacher-handlers';
+import { ownerHandlers, teacherHandlers, UNCACHED } from '@/server/teacher-handlers';
+import { isOwner } from '@/server/services/owner';
 import { botToken, botUsername, getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
 
@@ -80,7 +81,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
   // Files serve both: the Mini App signs requests with a bearer token, the cabinet with its session cookie.
   const declared = routes[op].role as string;
   const role = declared === 'both' ? (request.headers.get('Authorization') ? 'student' : 'teacher') : declared;
-  const handler = role === 'teacher' ? teacherHandlers[op] : op === 'post_auth_telegram' ? undefined : studentHandlers[op];
+  const handler = role === 'teacher' ? teacherHandlers[op] : role === 'owner' ? ownerHandlers[op] : op === 'post_auth_telegram' ? undefined : studentHandlers[op];
   if (!handler && op !== 'post_auth_telegram') return error(501, 'NOT_AVAILABLE', 'This section arrives in a later stage');
   if (!hasDatabase()) return error(503, 'NO_DATABASE', 'The database is not configured on this server');
 
@@ -105,14 +106,17 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
     let result: unknown;
     if (op === 'post_auth_telegram') {
       result = await tx((sql) => login(sql, body as never, botToken(), now));
-    } else if (role === 'teacher') {
+    } else if (role === 'teacher' || role === 'owner') {
       const teacher = await currentTeacher();
+      const owner = isOwner(teacher.email);
+      // The owner’s page is closed to everyone else; it does not even confirm it exists.
+      if (role === 'owner' && !owner) return error(404, 'NOT_FOUND', 'Unknown endpoint');
       result = await tx(async (sql) => {
         await ensureTeacher(sql, teacher);
         const versionHeader = request.headers.get('X-Version');
         const version = versionHeader !== null && /^\d+$/.test(versionHeader) ? Number(versionHeader) : undefined;
-        const context = { sql, teacherId: teacher.id, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version };
-        const run = teacherHandlers[op]!;
+        const context = { sql, teacherId: teacher.id, email: teacher.email, owner, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version };
+        const run = (role === 'owner' ? ownerHandlers : teacherHandlers)[op]!;
         if (reads) return run(context);
         return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => run(context), !UNCACHED.has(op));
       });

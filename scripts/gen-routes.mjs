@@ -13,7 +13,7 @@ for (const line of src) {
   if (m) { method = m[1].toUpperCase(); continue; }
   const o = line.match(/^      operationId:\s*(\S+)/);
   if (o && path && method) routes.push([o[1], method, path]);
-  const t = line.match(/^      - (student|teacher|both)\s*$/);
+  const t = line.match(/^      - (student|teacher|both|owner)\s*$/);
   if (t && routes.length && !routes[routes.length - 1][3]) routes[routes.length - 1][3] = t[1];
 }
 const body = routes
