@@ -1851,6 +1851,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teacher/ai/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The latest AI drafts of a lesson, newest first. */
+        get: operations["get_teacher_ai_drafts"];
+        put?: never;
+        /** @description Starts one AI lesson: reserves a credit (402 AI_LIMIT, 409 ALREADY_GENERATED / AI_BUSY, 413 TOO_LONG, 429 RATE_LIMITED, 503 AI_BUDGET / AI_DISABLED) and processes it in the background. */
+        post: operations["post_teacher_ai_drafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/ai/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One AI draft: status and, when ready, the result. */
+        get: operations["get_teacher_ai_drafts_id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/ai/drafts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancels a draft that has not started; the credit comes back. */
+        post: operations["post_teacher_ai_drafts_id_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/ai/drafts/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description After a failure: one more try with the kept transcript, for a new credit (the failed one was given back). */
+        post: operations["post_teacher_ai_drafts_id_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/teacher/ai/drafts/{id}/applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The teacher put the draft (or part of it) into the lesson. */
+        post: operations["post_teacher_ai_drafts_id_applied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3793,6 +3879,73 @@ export interface components {
         RequestResolveInput: {
             /** @enum {string} */
             status: "done" | "dismissed";
+        };
+        AiCard: {
+            en: string;
+            translation: string;
+            sense?: string;
+            pos?: string;
+            example?: {
+                en: string;
+                translation: string;
+            };
+            /** @description A short piece of the transcript (or its [mm:ss] mark) the card comes from. Only in the draft. */
+            quote?: string;
+            reason?: string;
+            /**
+             * @description new: not among the student’s words; exists: already there; check: the teacher should look first.
+             * @enum {string}
+             */
+            status: "new" | "exists" | "check";
+            /** @description Revised in the lesson, not new material. */
+            review: boolean;
+            /** @description The example was written by the AI. */
+            authored: boolean;
+        };
+        LessonPack: {
+            /** @description For the teacher only. */
+            teacherSummary: string;
+            sections: {
+                /** @enum {string} */
+                kind: "summary" | "takeaways" | "grammar" | "mistakes";
+                text: string;
+            }[];
+            /** @description A suggestion; never assigned by itself. */
+            homework: string;
+            cards: components["schemas"]["AiCard"][];
+        };
+        /** @description One «AI-урок» of a lesson. Nothing reaches a student until the teacher adds it to the lesson and publishes. */
+        AiDraft: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lessonId: string;
+            /** Format: uuid */
+            studentId: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "ready" | "failed" | "cancelled";
+            /** @enum {string} */
+            error?: "provider" | "invalid" | "retry_limit" | "timeout" | "cancelled";
+            result?: components["schemas"]["LessonPack"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            appliedAt?: string;
+            /** @description A failed draft still holds its transcript (24 hours at most). */
+            canRetry?: boolean;
+        };
+        AiDraftInput: {
+            /** Format: uuid */
+            lessonId: string;
+            /** Format: uuid */
+            studentId: string;
+            /** @description Pasted text or a TXT/SRT/VTT file read in the browser. Contacts and the student’s names are removed on the server before anything is sent. */
+            transcript: string;
+            instruction?: string;
+            /** @description The lesson already has AI materials: confirm one more AI lesson. */
+            regenerate?: boolean;
         };
     };
     responses: never;
@@ -8661,6 +8814,202 @@ export interface operations {
                         /** @enum {boolean} */
                         ok: true;
                     };
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_ai_drafts: {
+        parameters: {
+            query: {
+                lessonId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"][];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_ai_drafts: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiDraftInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_teacher_ai_drafts_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_ai_drafts_id_cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_ai_drafts_id_retry: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"];
+                };
+            };
+            /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_teacher_ai_drafts_id_applied: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDraft"];
                 };
             };
             /** @description 400, 401, 402, 403, 404, 409, 422, 429, 503 */

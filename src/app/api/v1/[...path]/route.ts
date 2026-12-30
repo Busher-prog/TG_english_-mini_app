@@ -10,11 +10,15 @@ import { ensureTeacher } from '@/server/services/teachers';
 import { studentHandlers } from '@/server/student-handlers';
 import { ownerHandlers, teacherHandlers, UNCACHED } from '@/server/teacher-handlers';
 import { isOwner } from '@/server/services/owner';
+import { getProvider } from '@/server/ai/provider';
+import { runDrafts } from '@/server/services/ai-drafts';
 import { botToken, botUsername, getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// An AI lesson runs after the response, within this request's time (the provider call can take a minute).
+export const maxDuration = 300;
 
 interface Match {
   op: OperationId;
@@ -60,6 +64,9 @@ const NOTIFYING: ReadonlySet<OperationId> = new Set([
   'put_teacher_submissions_id_review',
   'post_assignments_id_submissions',
 ]);
+
+/** Writes that queue an AI lesson. */
+const AI_STARTING: ReadonlySet<OperationId> = new Set(['post_teacher_ai_drafts', 'post_teacher_ai_drafts_id_retry']);
 
 /** POST only because of a large body: they write nothing, so no Idempotency-Key. */
 const READS: ReadonlySet<OperationId> = new Set(['post_teacher_decks_id_preview', 'post_teacher_reminders_preview', 'post_teacher_messages_preview']);
@@ -115,7 +122,7 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
         await ensureTeacher(sql, teacher);
         const versionHeader = request.headers.get('X-Version');
         const version = versionHeader !== null && /^\d+$/.test(versionHeader) ? Number(versionHeader) : undefined;
-        const context = { sql, teacherId: teacher.id, email: teacher.email, owner, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version };
+        const context = { sql, teacherId: teacher.id, email: teacher.email, owner, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version, ...(key ? { key } : {}) };
         const run = (role === 'owner' ? ownerHandlers : teacherHandlers)[op]!;
         if (reads) return run(context);
         return idempotent(sql, `teacher:${teacher.id}`, key!, { method, path: request.nextUrl.pathname, body }, now, () => run(context), !UNCACHED.has(op));
@@ -130,6 +137,8 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
       });
     }
     // Notifications written by this request go out right after the response (TECH_SPEC: после commit).
+    // An AI lesson is processed after the response; the cabinet polls the draft for its status.
+    if (AI_STARTING.has(op)) after(() => runDrafts(getPool(), getProvider()).then(() => undefined, (e) => console.error('ai drafts failed', e instanceof Error ? e.message : e)));
     if (NOTIFYING.has(op)) after(() => deliverDue(getPool(), getBot(), new Date(), appUrl(origin)).catch((e) => console.error('outbox delivery failed', e instanceof Error ? e.message : e)));
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {

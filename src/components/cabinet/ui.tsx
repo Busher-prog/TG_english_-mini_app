@@ -43,7 +43,7 @@ export function useFormat() {
 
 /** Error text for the teacher: the server's message, or a generic one in the cabinet language. */
 /** Answers the cabinet words itself (the server's message is English); the plan dialog explains the rest. */
-const LOCAL_ERRORS = ['PLAN_LIMIT', 'AI_LIMIT', 'FEATURE_LOCKED', 'AI_BUDGET', 'AI_DISABLED', 'RATE_LIMITED'];
+const LOCAL_ERRORS = ['PLAN_LIMIT', 'AI_LIMIT', 'FEATURE_LOCKED', 'AI_BUDGET', 'AI_DISABLED', 'RATE_LIMITED', 'TOO_LONG', 'ALREADY_GENERATED', 'AI_BUSY', 'STUDENT_ARCHIVED'];
 
 export function useErrorText() {
   const { t } = useCabinet();

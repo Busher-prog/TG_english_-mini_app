@@ -44,6 +44,7 @@ export const tkeys = {
   messagePreview: (body: unknown) => ['t', 'message-preview', body] as const,
   automation: ['t', 'automation'] as const,
   plan: ['t', 'plan'] as const,
+  aiDrafts: (lessonId: string) => ['t', 'ai-drafts', lessonId] as const,
   owner: (part: string) => ['t', 'owner', part] as const,
 };
 
@@ -207,6 +208,15 @@ export function useAutomation() {
 }
 
 /** The teacher’s plan, limits and AI lessons left (limits are enforced on the server). */
+/** AI drafts of a lesson; while the newest one is being made it is checked every 2 seconds. */
+export function useAiDrafts(lessonId: string) {
+  return useQuery({
+    queryKey: tkeys.aiDrafts(lessonId),
+    queryFn: () => call('get_teacher_ai_drafts', { query: { lessonId } }),
+    refetchInterval: (q) => (q.state.data?.[0] && ['queued', 'running'].includes(q.state.data[0].status) ? 2000 : false),
+  });
+}
+
 export function usePlan() {
   return useQuery({ queryKey: tkeys.plan, queryFn: () => call('get_teacher_plan'), staleTime: 30_000 });
 }
