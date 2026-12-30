@@ -144,6 +144,12 @@ export const routes = {
   post_owner_teachers_id_credits: { method: 'POST', path: '/owner/teachers/{id}/credits', role: 'owner' },
   get_owner_requests: { method: 'GET', path: '/owner/requests', role: 'owner' },
   post_owner_requests_id_resolve: { method: 'POST', path: '/owner/requests/{id}/resolve', role: 'owner' },
+  get_teacher_ai_drafts: { method: 'GET', path: '/teacher/ai/drafts', role: 'teacher' },
+  post_teacher_ai_drafts: { method: 'POST', path: '/teacher/ai/drafts', role: 'teacher' },
+  get_teacher_ai_drafts_id: { method: 'GET', path: '/teacher/ai/drafts/{id}', role: 'teacher' },
+  post_teacher_ai_drafts_id_cancel: { method: 'POST', path: '/teacher/ai/drafts/{id}/cancel', role: 'teacher' },
+  post_teacher_ai_drafts_id_retry: { method: 'POST', path: '/teacher/ai/drafts/{id}/retry', role: 'teacher' },
+  post_teacher_ai_drafts_id_applied: { method: 'POST', path: '/teacher/ai/drafts/{id}/applied', role: 'teacher' },
 } as const;
 
 export type OperationId = keyof typeof routes;

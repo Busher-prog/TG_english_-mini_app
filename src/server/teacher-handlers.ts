@@ -1,3 +1,5 @@
+import { getProvider } from './ai/provider';
+import * as aiDrafts from './services/ai-drafts';
 import type { OperationId } from '@/client/generated/routes';
 import type { Sql } from './db';
 import * as cards from './services/cards';
@@ -40,6 +42,8 @@ export interface TeacherContext {
   email: string;
   /** X-Version header (lesson drafts). */
   version?: number;
+  /** Idempotency-Key of a write: AI credits are reserved under it. */
+  key?: string;
 }
 
 type Handler = (c: TeacherContext) => Promise<unknown>;
@@ -142,6 +146,12 @@ export const teacherHandlers: Partial<Record<OperationId, Handler>> = {
   post_teacher_payments: (c) => billing.createPayment(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_payments_id_void: (c) => billing.voidPayment(c.sql, c.teacherId, c.path.id, c.body as never, c.now),
   post_teacher_packages: async (c) => (await plans.assertFeature(c.sql, c.teacherId, 'packages'), billing.createPackage(c.sql, c.teacherId, c.body as never, c.now)),
+  get_teacher_ai_drafts: (c) => aiDrafts.listDrafts(c.sql, c.teacherId, c.query.lessonId),
+  post_teacher_ai_drafts: (c) => aiDrafts.createDraft(c.sql, c.teacherId, c.body as never, c.key!, getProvider() !== null, c.now),
+  get_teacher_ai_drafts_id: (c) => aiDrafts.getDraft(c.sql, c.teacherId, c.path.id),
+  post_teacher_ai_drafts_id_cancel: (c) => aiDrafts.cancelDraft(c.sql, c.teacherId, c.path.id, c.now),
+  post_teacher_ai_drafts_id_retry: (c) => aiDrafts.retryDraft(c.sql, c.teacherId, c.path.id, c.key!, getProvider() !== null, c.now),
+  post_teacher_ai_drafts_id_applied: (c) => aiDrafts.markApplied(c.sql, c.teacherId, c.path.id, c.now),
   get_teacher_plan: (c) => plans.teacherPlan(c.sql, c.teacherId, c.owner, c.now),
   post_teacher_plan_requests: (c) => plans.requestPlan(c.sql, c.teacherId, c.body as never, c.now),
   post_teacher_packages_id_close: (c) => billing.closePackage(c.sql, c.teacherId, c.path.id, c.now),

@@ -4406,6 +4406,187 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RequestResolveInput'
+  /teacher/ai/drafts:
+    get:
+      operationId: get_teacher_ai_drafts
+      description: The latest AI drafts of a lesson, newest first.
+      tags:
+      - teacher
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: lessonId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: post_teacher_ai_drafts
+      description: 'Starts one AI lesson: reserves a credit (402 AI_LIMIT, 409 ALREADY_GENERATED / AI_BUSY, 413 TOO_LONG, 429 RATE_LIMITED, 503 AI_BUDGET / AI_DISABLED) and processes it in the background.'
+      tags:
+      - teacher
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiDraftInput'
+  /teacher/ai/drafts/{id}:
+    get:
+      operationId: get_teacher_ai_drafts_id
+      description: 'One AI draft: status and, when ready, the result.'
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/ai/drafts/{id}/cancel:
+    post:
+      operationId: post_teacher_ai_drafts_id_cancel
+      description: Cancels a draft that has not started; the credit comes back.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/ai/drafts/{id}/retry:
+    post:
+      operationId: post_teacher_ai_drafts_id_retry
+      description: 'After a failure: one more try with the kept transcript, for a new credit (the failed one was given back).'
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /teacher/ai/drafts/{id}/applied:
+    post:
+      operationId: post_teacher_ai_drafts_id_applied
+      description: The teacher put the draft (or part of it) into the lesson.
+      tags:
+      - teacher
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiDraft'
+        default:
+          description: 400, 401, 402, 403, 404, 409, 422, 429, 503
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   schemas:
     Error:
@@ -8653,6 +8834,164 @@ components:
           - dismissed
       required:
       - status
+    AiCard:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        translation:
+          type: string
+        sense:
+          type: string
+        pos:
+          type: string
+        example:
+          type: object
+          additionalProperties: false
+          properties:
+            en:
+              type: string
+            translation:
+              type: string
+          required:
+          - en
+          - translation
+        quote:
+          type: string
+          description: A short piece of the transcript (or its [mm:ss] mark) the card comes from. Only in the draft.
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - new
+          - exists
+          - check
+          description: 'new: not among the student’s words; exists: already there; check: the teacher should look first.'
+        review:
+          type: boolean
+          description: Revised in the lesson, not new material.
+        authored:
+          type: boolean
+          description: The example was written by the AI.
+      required:
+      - en
+      - translation
+      - status
+      - review
+      - authored
+    LessonPack:
+      type: object
+      additionalProperties: false
+      properties:
+        teacherSummary:
+          type: string
+          description: For the teacher only.
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              kind:
+                type: string
+                enum:
+                - summary
+                - takeaways
+                - grammar
+                - mistakes
+              text:
+                type: string
+            required:
+            - kind
+            - text
+        homework:
+          type: string
+          description: A suggestion; never assigned by itself.
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiCard'
+      required:
+      - teacherSummary
+      - sections
+      - homework
+      - cards
+    AiDraft:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        lessonId:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - ready
+          - failed
+          - cancelled
+        error:
+          type: string
+          enum:
+          - provider
+          - invalid
+          - retry_limit
+          - timeout
+          - cancelled
+        result:
+          $ref: '#/components/schemas/LessonPack'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        appliedAt:
+          type: string
+          format: date-time
+        canRetry:
+          type: boolean
+          description: A failed draft still holds its transcript (24 hours at most).
+      required:
+      - id
+      - lessonId
+      - studentId
+      - status
+      - createdAt
+      - updatedAt
+      description: One «AI-урок» of a lesson. Nothing reaches a student until the teacher adds it to the lesson and publishes.
+    AiDraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        lessonId:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        transcript:
+          type: string
+          description: Pasted text or a TXT/SRT/VTT file read in the browser. Contacts and the student’s names are removed on the server before anything is sent.
+        instruction:
+          type: string
+          maxLength: 500
+        regenerate:
+          type: boolean
+          description: 'The lesson already has AI materials: confirm one more AI lesson.'
+      required:
+      - lessonId
+      - studentId
+      - transcript
   securitySchemes:
     Bearer:
       type: http

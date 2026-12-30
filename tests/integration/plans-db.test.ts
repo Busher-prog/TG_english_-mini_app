@@ -141,8 +141,8 @@ describe.skipIf(!DB_URL)('Plans, AI credits and the budget on PostgreSQL', () =>
   });
 
   it('the platform budget stops new requests before it can be passed, and counts the real cost', async () => {
-    // Worst case of one request: 1500 + 1000 tokens in, 6000 out → about 1.2 cents.
-    await config({ ai: { dailyBudgetEur: 0.03, monthlyBudgetEur: 1 } });
+    // Prices fixed here, not the defaults. Worst case of one request: 1500 + 1000 tokens in, 6000 out → about 1.2 cents.
+    await config({ ai: { dailyBudgetEur: 0.03, monthlyBudgetEur: 1, inputEurPerMTok: 0.25, outputEurPerMTok: 2, maxOutputTokens: 6000 } });
     const a = await reserve('b1');
     const b = await reserve('b2');
     expect(await code(reserve('b3'))).toBe('503 AI_BUDGET');
