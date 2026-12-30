@@ -169,3 +169,6 @@ export type PlatformConfig = Schemas['PlatformConfig'];
 export type OwnerOverview = Schemas['OwnerOverview'];
 export type OwnerTeacher = Schemas['OwnerTeacher'];
 export type OwnerRequest = Schemas['OwnerRequest'];
+export type AiDraft = Schemas['AiDraft'];
+export type AiCard = Schemas['AiCard'];
+export type LessonPack = Schemas['LessonPack'];

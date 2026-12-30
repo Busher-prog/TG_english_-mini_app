@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { parsePairs } from '@/lib/pairs';
 import { normalize } from '@/domain/normalization';
 import { cn } from '@/lib/utils';
+import { AiPanel, type AiApply } from './ai-assistant';
 import { FilePicker } from './attachments';
 import { useCabinet, type CabinetKey } from './i18n';
 import { Recipients } from './recipients';
@@ -126,6 +127,19 @@ export function LessonEditor({ initial }: { initial: Editor }) {
     );
   };
 
+  /** Lumi AI: sections fill empty ones of the same kind or are added; cards join the words without duplicates. */
+  const applyAi = (a: AiApply) => {
+    const blocks = [...draft.content.blocks];
+    for (const s of a.sections) {
+      const empty = blocks.findIndex((b) => b.kind === s.kind && !b.text.trim());
+      if (empty >= 0) blocks[empty] = { kind: s.kind, text: s.text };
+      else if (blocks.length < 30) blocks.push({ kind: s.kind, text: s.text });
+    }
+    const seen = new Set(draft.content.terms.map(termKey));
+    const terms = [...draft.content.terms, ...a.terms.filter((x) => !seen.has(termKey(x)) && seen.add(termKey(x)))].slice(0, 200);
+    content({ blocks, terms });
+  };
+
   const state = lessonState(editor);
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
@@ -190,6 +204,7 @@ export function LessonEditor({ initial }: { initial: Editor }) {
             <p className="text-xs text-muted-foreground">{locked ? t('lesson.publishAgainHint') : t('lesson.publishHint')}</p>
           </div>
         </Panel>
+        <AiPanel lessonId={initial.id} studentIds={draft.studentIds} onApply={applyAi} />
         <LessonWorks lessonId={initial.id} />
       </aside>
     </div>
