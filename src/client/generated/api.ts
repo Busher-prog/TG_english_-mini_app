@@ -1958,6 +1958,11 @@ export interface components {
             groupIds: string[];
             /** Format: date-time */
             inviteExpiresAt?: string;
+            /**
+             * Format: date-time
+             * @description When the student connected Telegram through the invite.
+             */
+            linkedAt?: string;
             /** Format: date-time */
             createdAt: string;
         };

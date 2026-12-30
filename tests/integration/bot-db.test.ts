@@ -144,6 +144,24 @@ describe.skipIf(!DB_URL)('Telegram bot and student sign-in on PostgreSQL', () =>
     expect(await code(run((sql) => students.inviteStudent(sql, A.id, s.id, 'LumiTestBot', NOW)))).toBe('409 ALREADY_LINKED');
   });
 
+  it('invite: the teacher is told in Telegram and the cabinet shows when the student connected', async () => {
+    const bot = new FakeBot();
+    await linkTeacher();
+    const s = await invitedStudent();
+    expect((await run((sql) => students.getStudent(sql, A.id, s.id, NOW))).linkedAt).toBeUndefined();
+    await hook(press(KID, `i:${s.token}`));
+    expect(await run((sql) => students.getStudent(sql, A.id, s.id, NOW))).toMatchObject({ status: 'connected', linkedAt: NOW.toISOString() });
+    expect(await deliverDue(pool, bot, NOW, APP)).toMatchObject({ sent: 1 });
+    const m = bot.calls.pop()!;
+    expect(m.params.chat_id).toBe(String(TEACHER_TG));
+    expect(text(m)).toContain('Maksym Koval');
+    expect(text(m)).toContain('подключился');
+    expect(m.params.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Открыть кабинет', url: `${APP}/teacher/students/${s.id}` }]] });
+    // Pressing the button again changes nothing and tells the teacher nothing new.
+    await hook(press(KID, `i:${s.token}`));
+    expect(await deliverDue(pool, bot, NOW, APP)).toMatchObject({ sent: 0 });
+  });
+
   it('invite: expired, paused, unknown and second-profile cases are refused', async () => {
     const late = await invitedStudent();
     const later = new Date(NOW.getTime() + 25 * 3_600_000);
@@ -216,9 +234,9 @@ describe.skipIf(!DB_URL)('Telegram bot and student sign-in on PostgreSQL', () =>
     const id = await linkedStudent();
     const p = { id, teacherId: A.id };
 
-    // Teacher not linked yet: the notification is skipped, not retried forever.
+    // Teacher not linked yet: the notifications (student connected, the question) are skipped, not retried forever.
     await run((sql) => threads.createThread(sql, p, { category: 'grammar', payload: { text: 'Why "has gone"?', fileIds: [] } }, NOW));
-    expect(await deliverDue(pool, bot, NOW, APP)).toMatchObject({ sent: 0, skipped: 1 });
+    expect(await deliverDue(pool, bot, NOW, APP)).toMatchObject({ sent: 0, skipped: 2 });
 
     expect(text((await linkTeacher()).calls[0])).toContain('Готово');
     const st = await run((sql) => telegramStatus(sql, A.id, bot, APP));
@@ -311,10 +329,12 @@ describe.skipIf(!DB_URL)('Telegram bot and student sign-in on PostgreSQL', () =>
     const bot = new FakeBot();
     const id = await linkedStudent();
     await linkedStudentNoReminder();
+    // Only reminders are looked at here; «student connected» notices are tested above.
+    await pool.query(`DELETE FROM learning.outbox WHERE event->>'kind' = 'student_linked'`);
     const planned = await run((sql) => planReminders(sql, NOW));
     expect(planned).toBe(2); // today 17:00 and tomorrow 17:00 for the student with reminders on
     expect(await run((sql) => planReminders(sql, NOW))).toBe(0);
-    const { rows } = await pool.query(`SELECT dedup, run_at FROM learning.outbox ORDER BY run_at`);
+    const { rows } = await pool.query(`SELECT dedup, run_at FROM learning.outbox WHERE event->>'kind' = 'reminder' ORDER BY run_at`);
     expect(rows.map((r) => [r.dedup, r.run_at.toISOString()])).toEqual([
       [`reminder/${id}/2026-12-20`, '2026-12-20T15:00:00.000Z'],
       [`reminder/${id}/2026-12-21`, '2026-12-21T15:00:00.000Z'],

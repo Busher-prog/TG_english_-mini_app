@@ -1346,6 +1346,9 @@ const ru = {
   "err.AI_BUDGET": "AI сейчас перегружен. Попробуйте позже — урок не списан.",
   "err.AI_DISABLED": "AI временно выключен.",
   "err.RATE_LIMITED": "Слишком много запросов подряд. Подождите немного.",
+  "linked.toast": "{name} подключился(лась) к Lumi",
+  "linked.new": "Новый",
+  "linked.since": "подключён {date}",
 };
 
 export type CabinetKey = keyof typeof ru;
@@ -2694,6 +2697,9 @@ const uk: Dict = {
   "err.AI_BUDGET": "AI зараз перевантажений. Спробуйте пізніше — урок не списано.",
   "err.AI_DISABLED": "AI тимчасово вимкнено.",
   "err.RATE_LIMITED": "Забагато запитів поспіль. Зачекайте трохи.",
+  "linked.toast": "{name} підключився(лася) до Lumi",
+  "linked.new": "Новий",
+  "linked.since": "підключений {date}",
 };
 
 const en: Dict = {
@@ -4039,6 +4045,9 @@ const en: Dict = {
   "err.AI_BUDGET": "AI is busy right now. Try later — no lesson was charged.",
   "err.AI_DISABLED": "AI is off for now.",
   "err.RATE_LIMITED": "Too many requests in a row. Wait a little.",
+  "linked.toast": "{name} connected to Lumi",
+  "linked.new": "New",
+  "linked.since": "connected {date}",
 };
 
 export type CabinetLocale = 'ru' | 'uk' | 'en';

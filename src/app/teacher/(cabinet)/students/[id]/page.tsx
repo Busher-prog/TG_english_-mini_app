@@ -64,6 +64,7 @@ export default function StudentPage() {
             <Avatar name={name} className="size-11 text-sm" />
             <span>{name}</span>
             <StatusBadge status={s.status} />
+            {s.linkedAt && <span className="text-sm font-normal text-muted-foreground" data-testid="linked-at">{t('linked.since', { date: fmt.dateTime(s.linkedAt) })}</span>}
           </span>
         }
         subtitle={

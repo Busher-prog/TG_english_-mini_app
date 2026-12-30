@@ -27,11 +27,12 @@ interface StudentRow {
   created_at: Date;
   group_ids: string[];
   invite_expires_at: Date | null;
+  linked_at: Date | null;
 }
 
 const SELECT = `
   SELECT s.id, s.profile, s.timezone, s.daily_limit, s.active, s.settings, s.telegram_id, s.consent_at,
-         s.archived_at, s.created_at,
+         s.archived_at, s.created_at, s.linked_at,
          COALESCE((SELECT array_agg(m.group_id ORDER BY m.group_id) FROM learning.group_members m WHERE m.student_id = s.id), '{}') AS group_ids,
          (SELECT max(i.expires_at) FROM learning.invitations i
            WHERE i.student_id = s.id AND i.used_at IS NULL AND i.expires_at > $2) AS invite_expires_at
@@ -51,6 +52,7 @@ export function toStudent(r: StudentRow, now: Date): Student {
     status: studentStatus({ archived: r.archived_at !== null, active: r.active, linked, inviteExpiresAt: invite, now }),
     groupIds: r.group_ids,
     ...(invite && !linked ? { inviteExpiresAt: invite } : {}),
+    ...(linked && r.linked_at ? { linkedAt: r.linked_at.toISOString() } : {}),
     createdAt: r.created_at.toISOString(),
   };
 }

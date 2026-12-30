@@ -9,9 +9,11 @@ import type { Group, Student } from '@/client/types';
 import { GroupDialog } from '@/components/cabinet/group-dialog';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { BASE } from '@/components/cabinet/shell';
+import { isFresh } from '@/components/cabinet/linked';
 import { CabinetFailed, StatusBadge, byName, useErrorText, useFormat } from '@/components/cabinet/ui';
 import { Avatar, Empty, Loading, PageTitle, Panel, Select, fullName, td, th } from '@/components/teacher/common';
 import { useToast } from '@/components/student/toast';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 type StatusFilter = 'current' | 'not_connected' | 'connected' | 'paused' | 'archived' | 'all';
@@ -40,6 +42,8 @@ function matchesStatus(s: Student, f: StatusFilter): boolean {
 export default function StudentsPage() {
   const { t } = useCabinet();
   const fmt = useFormat();
+  // Read once on mount: «Новый» is a hint, it does not need to tick.
+  const [now] = useState(() => Date.now());
   const toast = useToast();
   const errorText = useErrorText();
   const router = useRouter();
@@ -214,7 +218,14 @@ export default function StudentsPage() {
                           <td className={td}>{s.profile.level}</td>
                           <td className={`${td} text-muted-foreground`}>{s.groupIds.map((g) => groupName.get(g)).filter(Boolean).join(', ') || '—'}</td>
                           <td className={td}>
-                            <StatusBadge status={s.status} />
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <StatusBadge status={s.status} />
+                              {isFresh(s, now) && (
+                                <Badge variant="success" data-testid="linked-new">
+                                  {t('linked.new')}
+                                </Badge>
+                              )}
+                            </span>
                           </td>
                           <td className={`${td} whitespace-nowrap text-muted-foreground`}>{fmt.date(s.createdAt)}</td>
                         </tr>
