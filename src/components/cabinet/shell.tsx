@@ -1,14 +1,15 @@
 'use client';
 
-import { BellPlus, CalendarDays, LayoutDashboard, Library, LogOut, Menu, MessageSquare, Plus, Search, Settings, Users, Wallet, X, type LucideIcon } from 'lucide-react';
+import { BellPlus, CalendarDays, LayoutDashboard, Library, LogOut, Menu, MessageSquare, Plus, Search, Settings, ShieldCheck, Users, Wallet, X, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useBilling, useStudents, useTeacherThreads } from '@/client/teacher-hooks';
+import { useBilling, usePlan, useStudents, useTeacherThreads } from '@/client/teacher-hooks';
 import { Avatar, Loading, fullName } from '@/components/teacher/common';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { cn } from '@/lib/utils';
 import { useCabinet, type CabinetKey } from './i18n';
+import { UpgradeHost } from './plan';
 import { StatusBadge } from './ui';
 
 export const BASE = '/teacher';
@@ -89,6 +90,7 @@ export function CabinetShell({ children }: { children: React.ReactNode }) {
       </header>
       <main className={cn('mx-auto w-full flex-1', fullWidth(path) ? '' : 'w-[92%] max-w-[1550px] py-8 max-sm:w-full max-sm:px-4 max-sm:py-5')}>
         <Suspense fallback={<Loading rows={5} height="h-16" />}>{children}</Suspense>
+        <UpgradeHost />
       </main>
     </div>
   );
@@ -342,6 +344,7 @@ function AccountMenu() {
   const { open, setOpen, box } = usePopover();
   const [email, setEmail] = useState<string | null>(null);
   const menuId = useId();
+  const plan = usePlan();
   useEffect(() => {
     void supabaseBrowser()
       ?.auth.getUser()
@@ -359,6 +362,11 @@ function AccountMenu() {
           <Link role="menuitem" href={`${BASE}/settings`} onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted">
             <Settings className="size-4" /> {t('nav.settings')}
           </Link>
+          {plan.data?.owner && (
+            <Link role="menuitem" href={`${BASE}/owner`} onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm hover:bg-muted" data-testid="owner-link">
+              <ShieldCheck className="size-4" /> {t('owner.title')}
+            </Link>
+          )}
           <button
             type="button"
             role="menuitem"

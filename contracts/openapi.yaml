@@ -7515,6 +7515,7 @@ components:
           - finance
           - tasks
           - quick
+          - ai
         width:
           type: integer
           enum:

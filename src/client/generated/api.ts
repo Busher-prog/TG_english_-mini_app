@@ -3364,7 +3364,7 @@ export interface components {
         };
         WorkspaceSlot: {
             /** @enum {string} */
-            id: "next" | "schedule" | "inbox" | "practice" | "finance" | "tasks" | "quick";
+            id: "next" | "schedule" | "inbox" | "practice" | "finance" | "tasks" | "quick" | "ai";
             /**
              * @description Columns taken on a wide screen.
              * @enum {integer}

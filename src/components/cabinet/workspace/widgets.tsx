@@ -15,6 +15,7 @@ import {
   MessageCircle,
   Mic,
   Plus,
+  Sparkles,
   Trash2,
   Wallet,
   Zap,
@@ -37,6 +38,7 @@ import type { CalendarEvent as Event, Currency, Student } from '@/client/types';
 import type { WidgetId } from '@/domain/workspace';
 import { useCabinet, type CabinetKey } from '@/components/cabinet/i18n';
 import { HideMoneyToggle, useHideMoney, useMoney } from '@/components/cabinet/money';
+import { AiUsage } from '@/components/cabinet/plan';
 import { BASE } from '@/components/cabinet/shell';
 import { useErrorText, useFormat } from '@/components/cabinet/ui';
 import { useToast } from '@/components/student/toast';
@@ -51,6 +53,7 @@ export const WIDGET_META: Record<WidgetId, { key: CabinetKey; icon: LucideIcon }
   finance: { key: 'ws.finance', icon: Wallet },
   tasks: { key: 'ws.tasks', icon: ListChecks },
   quick: { key: 'ws.quick', icon: Zap },
+  ai: { key: 'ws.ai', icon: Sparkles },
 };
 
 /** A day as local midnight-to-midnight instants for the events query. */
@@ -567,6 +570,16 @@ export function QuickWidget() {
           </Link>
         ))}
       </div>
+    </WidgetFrame>
+  );
+}
+
+// --- 8. Lumi AI ---------------------------------------------------------------------------------
+
+export function AiWidget() {
+  return (
+    <WidgetFrame id="ai">
+      <AiUsage />
     </WidgetFrame>
   );
 }

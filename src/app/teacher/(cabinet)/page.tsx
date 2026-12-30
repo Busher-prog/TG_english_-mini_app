@@ -7,6 +7,7 @@ import { tkeys, useTeacherWrite, useWorkspace } from '@/client/teacher-hooks';
 import { useCabinet, DATE_LOCALE, type CabinetKey } from '@/components/cabinet/i18n';
 import { useErrorText } from '@/components/cabinet/ui';
 import {
+  AiWidget,
   FinanceWidget,
   InboxWidget,
   NextLessonWidget,
@@ -39,6 +40,8 @@ function Widget({ id, width }: { id: WidgetId; width: Slot['width'] }) {
       return <TasksWidget />;
     case 'quick':
       return <QuickWidget />;
+    case 'ai':
+      return <AiWidget />;
   }
 }
 
