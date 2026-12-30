@@ -373,7 +373,8 @@ function AccountMenu() {
             type="button"
             role="menuitem"
             onClick={async () => {
-              await supabaseBrowser()?.auth.signOut();
+              await fetch('/api/auth/teacher/logout', { method: 'POST' }).catch(() => undefined);
+    await supabaseBrowser()?.auth.signOut();
               // A full load drops every cached answer of the previous session.
               // eslint-disable-next-line @next/next/no-location-assign-relative-destination
               window.location.href = '/teacher/login';

@@ -107,6 +107,13 @@ function ConfigForm({ initial }: { initial: PlatformConfig }) {
       </section>
       <section className="space-y-3">
         <h3 className="font-semibold">{t('owner.plansSection')}</h3>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 size-4 accent-primary" checked={c.signupOpen} onChange={(e) => setC({ ...c, signupOpen: e.target.checked })} data-testid="signup-open" />
+          <span>
+            <span className="font-medium">{t('owner.signupOpen')}</span>
+            <span className="block text-xs text-muted-foreground">{t('owner.signupOpenHint')}</span>
+          </span>
+        </label>
         <Field label={t('owner.defaultPlan')} htmlFor="default-plan" hint={t('owner.defaultPlanHint')}>
           <Select id="default-plan" value={c.defaultPlan} onChange={(e) => setC({ ...c, defaultPlan: e.target.value as PlanId })} data-testid="default-plan">
             {PLANS.map((p) => (

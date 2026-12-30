@@ -119,7 +119,8 @@ async function handle(request: NextRequest, segments: string[]): Promise<NextRes
       // The owner’s page is closed to everyone else; it does not even confirm it exists.
       if (role === 'owner' && !owner) return error(404, 'NOT_FOUND', 'Unknown endpoint');
       result = await tx(async (sql) => {
-        await ensureTeacher(sql, teacher);
+        // A Telegram teacher's row was made at sign-up; an e-mail teacher's on the first request.
+        if (teacher.email) await ensureTeacher(sql, teacher);
         const versionHeader = request.headers.get('X-Version');
         const version = versionHeader !== null && /^\d+$/.test(versionHeader) ? Number(versionHeader) : undefined;
         const context = { sql, teacherId: teacher.id, email: teacher.email, owner, now, path: found.path, query, body, botUsername: botUsername(), origin, bot: getBot(), version, ...(key ? { key } : {}) };
