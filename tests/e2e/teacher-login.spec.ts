@@ -18,12 +18,15 @@ test('«Войти через Telegram» → confirm in the bot → the new cabi
 
   await page.goto('/teacher/login');
   const started = page.waitForResponse((r) => r.url().endsWith('/api/auth/teacher/telegram') && r.request().method() === 'POST');
-  const tab = context.waitForEvent('page');
   await page.getByTestId('tg-login').click();
   const { url } = (await (await started).json()) as { url: string };
   expect(url).toMatch(new RegExp(`^https://t\\.me/${process.env.BOT_USERNAME}\\?start=tlg_[A-Za-z0-9_-]{43}$`));
-  await (await tab).close();
   await expect(page.getByTestId('tg-waiting')).toBeVisible();
+  // A plain link opens Telegram in a new tab, so this page keeps waiting.
+  await expect(page.getByTestId('tg-open')).toHaveAttribute('href', url);
+  const tab = context.waitForEvent('page');
+  await page.getByTestId('tg-open').click();
+  await (await tab).close();
 
   const token = url.split('start=tlg_')[1]!;
   const from = { id: tgId, first_name: 'Ирина', username: 'irina_e2e', language_code: 'ru' };
