@@ -26,7 +26,9 @@ export async function POST(request: NextRequest) {
     return res;
   } catch (e) {
     if (isApiError(e)) return json({ code: e.code, message: e.message }, e.status);
-    throw e;
+    // Usually the database: the page shows the code so the owner can tell what to fix.
+    console.error('teacher telegram login failed', e instanceof Error ? e.message : e);
+    return json({ code: 'INTERNAL', message: 'Something went wrong. Try again.' }, 500);
   }
 }
 

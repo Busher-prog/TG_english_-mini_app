@@ -24,7 +24,8 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const supabase = supabaseBrowser();
-  const [tg, setTg] = useState<'idle' | 'waiting' | 'expired' | 'error'>('idle');
+  const [tg, setTg] = useState<'idle' | 'starting' | 'waiting' | 'expired' | 'error'>('idle');
+  const [tgCode, setTgCode] = useState<string | null>(null);
   const [tgUrl, setTgUrl] = useState<string | null>(null);
   const [showEmail, setShowEmail] = useState(false);
   const next = safeNext(params.get('next'));
@@ -49,21 +50,25 @@ function LoginForm() {
     };
   }, [tg, next]);
 
+  // The bot link comes from the server first; then a real link opens Telegram (a pop-up opened
+  // after a request is blocked by some browsers, and leaving this page would stop the waiting).
   const telegram = async () => {
     setError(null);
-    // The tab is opened before the request so the browser does not block it as a pop-up.
-    const tab = window.open('', '_blank');
-    const res = await fetch('/api/auth/teacher/telegram', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
-    const body = res?.ok ? ((await res.json()) as { url: string }) : null;
-    if (!body) {
-      tab?.close();
+    setTg('starting');
+    try {
+      const res = await fetch('/api/auth/teacher/telegram', { method: 'POST', credentials: 'same-origin', signal: AbortSignal.timeout(20_000) });
+      const body = (await res.json().catch(() => null)) as { url?: string; code?: string } | null;
+      if (!res.ok || !body?.url) {
+        setTgCode(body?.code ?? `HTTP ${res.status}`);
+        setTg('error');
+        return;
+      }
+      setTgUrl(body.url);
+      setTg('waiting');
+    } catch {
+      setTgCode('NETWORK');
       setTg('error');
-      return;
     }
-    if (tab) tab.location.href = body.url;
-    else window.location.href = body.url;
-    setTgUrl(body.url);
-    setTg('waiting');
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -105,19 +110,32 @@ function LoginForm() {
               <p className="text-sm font-medium">{t('login.tgWaiting')}</p>
               <p className="text-xs text-muted-foreground">{t('login.tgWaitingHint')}</p>
               {tgUrl && (
-                <a href={tgUrl} target="_blank" rel="noreferrer" className="inline-block text-sm font-medium text-primary hover:underline">
-                  {t('login.tgOpenAgain')}
+                <a
+                  href={tgUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                  data-testid="tg-open"
+                >
+                  <Send className="size-4" /> {t('login.tgOpen')}
                 </a>
               )}
+              <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setTg('idle')}>
+                {t('login.tgCancel')}
+              </button>
             </div>
           ) : (
             <>
-              <Button type="button" className="w-full" onClick={() => void telegram()} data-testid="tg-login">
-                <Send className="size-4" /> {t('login.telegram')}
+              <Button type="button" className="w-full" onClick={() => void telegram()} disabled={tg === 'starting'} data-testid="tg-login">
+                {tg === 'starting' ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {t('login.telegram')}
               </Button>
               <p className="text-center text-xs text-muted-foreground">{t('login.telegramHint')}</p>
               {tg === 'expired' && <p role="alert" className="text-center text-sm text-danger">{t('login.tgExpired')}</p>}
-              {tg === 'error' && <p role="alert" className="text-center text-sm text-danger">{t('login.tgError')}</p>}
+              {tg === 'error' && (
+                <p role="alert" className="text-center text-sm text-danger">
+                  {t('login.tgError')} {tgCode && <span className="text-xs opacity-70">({tgCode})</span>}
+                </p>
+              )}
             </>
           )}
         </div>

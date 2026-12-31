@@ -1416,7 +1416,7 @@ const ru = {
   "login.telegram": "Войти через Telegram",
   "login.telegramHint": "Почта не нужна. При первом входе кабинет создастся сам.",
   "login.tgWaiting": "Подтвердите вход в Telegram",
-  "login.tgWaitingHint": "Нажмите «Запустить», затем «Войти» в боте Lumi. Эта страница откроет кабинет сама.",
+  "login.tgWaitingHint": "Откройте бота Lumi, нажмите «Запустить», затем «Войти». Эта страница откроет кабинет сама.",
   "login.tgOpenAgain": "Открыть бота ещё раз",
   "login.tgExpired": "Время на вход вышло. Нажмите кнопку ещё раз.",
   "login.tgError": "Вход через Telegram сейчас недоступен. Попробуйте позже.",
@@ -1424,6 +1424,8 @@ const ru = {
   "settings.viaTelegram": "Вход через Telegram",
   "owner.signupOpen": "Регистрация открыта",
   "owner.signupOpenHint": "Любой может создать кабинет учителя, войдя через Telegram. Снимите галочку, чтобы новые не могли зарегистрироваться; уже созданные кабинеты работают.",
+  "login.tgOpen": "Открыть Telegram",
+  "login.tgCancel": "Отмена",
 };
 
 export type CabinetKey = keyof typeof ru;
@@ -2842,7 +2844,7 @@ const uk: Dict = {
   "login.telegram": "Увійти через Telegram",
   "login.telegramHint": "Пошта не потрібна. Під час першого входу кабінет створиться сам.",
   "login.tgWaiting": "Підтвердіть вхід у Telegram",
-  "login.tgWaitingHint": "Натисніть «Запустити», потім «Увійти» в боті Lumi. Ця сторінка відкриє кабінет сама.",
+  "login.tgWaitingHint": "Відкрийте бота Lumi, натисніть «Запустити», потім «Увійти». Ця сторінка відкриє кабінет сама.",
   "login.tgOpenAgain": "Відкрити бота ще раз",
   "login.tgExpired": "Час на вхід минув. Натисніть кнопку ще раз.",
   "login.tgError": "Вхід через Telegram зараз недоступний. Спробуйте пізніше.",
@@ -2850,6 +2852,8 @@ const uk: Dict = {
   "settings.viaTelegram": "Вхід через Telegram",
   "owner.signupOpen": "Реєстрацію відкрито",
   "owner.signupOpenHint": "Будь-хто може створити кабінет вчителя, увійшовши через Telegram. Зніміть позначку, щоб нові не могли зареєструватися; вже створені кабінети працюють.",
+  "login.tgOpen": "Відкрити Telegram",
+  "login.tgCancel": "Скасувати",
 };
 
 const en: Dict = {
@@ -4265,7 +4269,7 @@ const en: Dict = {
   "login.telegram": "Sign in with Telegram",
   "login.telegramHint": "No e-mail needed. Your cabinet is created on the first sign-in.",
   "login.tgWaiting": "Confirm the sign-in in Telegram",
-  "login.tgWaitingHint": "Press «Start», then «Sign in» in the Lumi bot. This page opens the cabinet by itself.",
+  "login.tgWaitingHint": "Open the Lumi bot, press «Start», then «Sign in». This page opens the cabinet by itself.",
   "login.tgOpenAgain": "Open the bot again",
   "login.tgExpired": "The sign-in expired. Press the button again.",
   "login.tgError": "Telegram sign-in is unavailable right now. Try again later.",
@@ -4273,6 +4277,8 @@ const en: Dict = {
   "settings.viaTelegram": "Signed in with Telegram",
   "owner.signupOpen": "Sign-up is open",
   "owner.signupOpenHint": "Anyone can create a teacher cabinet by signing in with Telegram. Untick to stop new sign-ups; existing cabinets keep working.",
+  "login.tgOpen": "Open Telegram",
+  "login.tgCancel": "Cancel",
 };
 
 export type CabinetLocale = 'ru' | 'uk' | 'en';
