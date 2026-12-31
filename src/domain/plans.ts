@@ -52,6 +52,8 @@ export interface PlatformConfig {
   plans: Record<PlanId, PlanConfig>;
   packs: PackConfig[];
   ai: AiConfig;
+  /** Anyone may create a teacher account by signing in with Telegram. */
+  signupOpen: boolean;
 }
 
 const features = (on: Feature[]): Record<Feature, boolean> => Object.fromEntries(FEATURES.map((f) => [f, on.includes(f)])) as Record<Feature, boolean>;
@@ -60,6 +62,7 @@ const PAID: Feature[] = ['packages', 'exports', 'advancedFinance'];
 export const DEFAULT_CONFIG: PlatformConfig = {
   // Beta: everyone gets Pro until the owner switches the default to free.
   defaultPlan: 'pro',
+  signupOpen: true,
   plans: {
     free: { offered: true, priceEurCents: 0, activeStudents: 5, aiLessons: 5, cardsPerLesson: 15, features: features([]) },
     essential: { offered: true, priceEurCents: 599, activeStudents: 10, aiLessons: 50, cardsPerLesson: 15, features: features(PAID) },
@@ -142,6 +145,7 @@ export function readConfig(raw: unknown, base: PlatformConfig = DEFAULT_CONFIG):
   if (ai.dailyBudgetEur > ai.monthlyBudgetEur) throw new ConfigError('ai.dailyBudgetEur cannot be above the monthly budget');
   return {
     defaultPlan: defaultPlan as PlanId,
+    signupOpen: v.signupOpen === undefined ? base.signupOpen : v.signupOpen === true,
     plans,
     packs: packs.map((raw, i) => {
       const p = isObj(raw) ? raw : {};

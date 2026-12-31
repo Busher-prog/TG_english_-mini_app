@@ -3802,6 +3802,8 @@ export interface components {
             };
             packs: components["schemas"]["AiPack"][];
             ai: components["schemas"]["AiConfig"];
+            /** @description Anyone may create a teacher account by signing in with Telegram. */
+            signupOpen: boolean;
         };
         /** @description Any part of PlatformConfig. */
         PlatformConfigUpdate: Record<string, never>;

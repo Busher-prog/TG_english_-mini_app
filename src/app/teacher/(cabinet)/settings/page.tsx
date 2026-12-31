@@ -27,6 +27,7 @@ export default function SettingsPage() {
 
   const signOut = async () => {
     setBusy(true);
+    await fetch('/api/auth/teacher/logout', { method: 'POST' }).catch(() => undefined);
     await supabaseBrowser()?.auth.signOut();
     // A full load drops every cached answer of the previous session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -39,7 +40,7 @@ export default function SettingsPage() {
       <div className="grid max-w-3xl gap-6">
         <Panel title={t('settings.account')}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm font-medium">{email ?? '—'}</p>
+            <p className="text-sm font-medium">{email ?? t('settings.viaTelegram')}</p>
             <Button size="sm" variant="outline" onClick={signOut} disabled={busy}>
               <LogOut className="size-4" /> {t('settings.signOut')}
             </Button>

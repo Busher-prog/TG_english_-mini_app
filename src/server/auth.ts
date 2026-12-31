@@ -2,7 +2,9 @@ import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { getPool, hasDatabase } from './db';
 import { fail } from './errors';
+import { sessionTeacher } from './services/teacher-login';
 import type { TeacherIdentity } from './services/teachers';
 
 export function supabaseUrl(): string {
@@ -13,6 +15,11 @@ export function supabasePublicKey(): string {
   const e = process.env;
   return e.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || e.NEXT_PUBLIC_SUPABASE_ANON_KEY || e.SUPABASE_PUBLISHABLE_KEY || e.SUPABASE_ANON_KEY || '';
 }
+
+/** A teacher who signed in with Telegram (httpOnly, 30 days, the token is kept hashed). */
+export const SESSION_COOKIE = 'lumi_teacher_session';
+/** The browser's half of a Telegram sign-in in progress. */
+export const LOGIN_COOKIE = 'lumi_tg_login';
 
 /** Local end-to-end tests sign in with a cookie instead of Supabase. Never active on Vercel. */
 export const TEST_AUTH_COOKIE = 'lumi_test_teacher';
@@ -29,11 +36,17 @@ function testIdentity(value: string | undefined): TeacherIdentity | null {
  * The signed-in teacher, from the Supabase session cookie. The access token is verified by the
  * Supabase Auth server (getUser), never trusted from the request body.
  * TEACHER_EMAILS, when set, limits who may use the cabinet even if sign-ups are left open.
+ * A Telegram session comes first; TEACHER_EMAILS does not apply to it (see signupOpen).
  */
 export async function currentTeacher(): Promise<TeacherIdentity> {
   const store = await cookies();
   const test = testIdentity(store.get(TEST_AUTH_COOKIE)?.value);
   if (test) return test;
+  const session = store.get(SESSION_COOKIE)?.value;
+  if (session && hasDatabase()) {
+    const teacher = await sessionTeacher(getPool(), session, new Date());
+    if (teacher) return teacher;
+  }
 
   const url = supabaseUrl();
   const key = supabasePublicKey();

@@ -16,7 +16,7 @@ export function isOwner(email: string): boolean {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  return list.includes(email.toLowerCase());
+  return email !== '' && list.includes(email.toLowerCase());
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,7 +87,7 @@ export async function listTeachers(sql: Sql, now: Date) {
     purchased: number;
     requested: PlanId[];
   }>(
-    `SELECT t.id, t.email, p.plan, p.note, t.created_at,
+    `SELECT t.id, COALESCE(t.email, '@' || t.telegram_username, t.display_name) AS email, p.plan, p.note, t.created_at,
             (SELECT count(*)::int FROM learning.students s WHERE s.teacher_id = t.id AND s.archived_at IS NULL) AS students,
             (SELECT count(*)::int FROM learning.ai_operations o WHERE o.teacher_id = t.id AND o.period = $1 AND o.credit_source = 'plan' AND o.credit_status IN ('reserved', 'charged')) AS ai_used,
             (SELECT COALESCE(sum(actual_cost_eur), 0) FROM learning.ai_operations o WHERE o.teacher_id = t.id AND o.period = $1) AS cost,
@@ -159,7 +159,7 @@ export async function grantCredits(sql: Sql, id: unknown, body: { lessons?: unkn
 
 export async function listRequests(sql: Sql) {
   const { rows } = await sql.query<{ id: string; teacher_id: string; email: string | null; plan: PlanId; reason: string; status: string; created_at: Date }>(
-    `SELECT r.id, r.teacher_id, t.email, r.plan, r.reason, r.status, r.created_at
+    `SELECT r.id, r.teacher_id, COALESCE(t.email, '@' || t.telegram_username, t.display_name) AS email, r.plan, r.reason, r.status, r.created_at
        FROM learning.plan_requests r JOIN learning.teachers t ON t.id = r.teacher_id
       ORDER BY (r.status = 'open') DESC, r.created_at DESC LIMIT 200`,
   );

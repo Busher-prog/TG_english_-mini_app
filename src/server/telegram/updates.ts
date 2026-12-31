@@ -4,6 +4,7 @@ import type { Sql } from '../db';
 import { teacherReply, teacherThread } from '../services/threads';
 import { hashToken } from '../services/students';
 import { bindPayer, claimFromTelegram, PAYER_LINK_PREFIX, payerLink } from '../services/billing';
+import { confirmLogin, LOGIN_LINK, LOGIN_PREFIX, pendingLogin, signupOpen } from '../services/teacher-login';
 import { botLocale, texts, type BotLocale } from './texts';
 
 /**
@@ -16,6 +17,9 @@ interface TgUser {
   id: number;
   is_bot?: boolean;
   language_code?: string;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
 }
 interface TgMessage {
   message_id: number;
@@ -87,6 +91,7 @@ export async function handleUpdate(sql: Sql, update: Update, now: Date, appUrl: 
       if (w.student) return [say(m.chat.id, t.welcomeStudent, openButton(w.locale, appUrl))];
       return [say(m.chat.id, t.welcomeStranger)];
     }
+    if (LOGIN_LINK.test(payload)) return previewLogin(sql, m, payload.slice(LOGIN_PREFIX.length), w, now);
     if (TEACHER_LINK.test(payload)) return linkTeacher(sql, m, payload.slice(TEACHER_LINK_PREFIX.length), w, now);
     if (PAYER_LINK.test(payload)) return previewPayer(sql, m, payload.slice(PAYER_LINK_PREFIX.length), w, now);
     if (INVITE.test(payload)) return previewInvite(sql, m, payload, w, now, appUrl);
@@ -165,6 +170,30 @@ async function acceptInvite(sql: Sql, cb: TgCallback, token: string, now: Date, 
   await sql.query('UPDATE learning.invitations SET used_at = $2 WHERE token_hash = $1', [hashToken(token), now]);
   await sql.query('DELETE FROM learning.invitations WHERE student_id = $1 AND used_at IS NULL', [row!.student_id]);
   return edit(t.inviteDone, openButton(locale, appUrl));
+}
+
+// --- Teacher sign-in with Telegram ----------------------------------------------------------------
+
+/** /start tlg_<token> from the site's «Войти через Telegram»: ask before opening the cabinet. */
+async function previewLogin(sql: Sql, m: TgMessage, token: string, w: Who, now: Date): Promise<BotCall[]> {
+  const t = texts(w.locale);
+  if (!(await pendingLogin(sql, token, now))) return [say(m.chat.id, t.loginInvalid)];
+  if (w.student && !w.teacher) return [say(m.chat.id, t.loginStudent)];
+  if (!w.teacher && !(await signupOpen(sql))) return [say(m.chat.id, t.loginClosed)];
+  return [say(m.chat.id, t.loginConfirm, { inline_keyboard: [[{ text: t.loginButton, callback_data: `tl:${token}` }]] })];
+}
+
+async function acceptLogin(sql: Sql, cb: TgCallback, token: string, now: Date): Promise<BotCall[]> {
+  const w = await who(sql, cb.from);
+  const t = texts(w.locale);
+  const answer: BotCall = { method: 'answerCallbackQuery', params: { callback_query_id: cb.id } };
+  const edit = (text: string): BotCall[] =>
+    cb.message ? [answer, { method: 'editMessageText', params: { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text } }] : [{ ...answer, params: { ...answer.params, text, show_alert: true } }];
+  if (w.student && !w.teacher) return edit(t.loginStudent);
+  const result = await confirmLogin(sql, token, cb.from, w.locale, now);
+  if (result === 'invalid') return edit(t.loginInvalid);
+  if (result === 'closed') return edit(t.loginClosed);
+  return edit(result.created ? t.loginCreated : t.loginDone);
 }
 
 // --- Teacher ------------------------------------------------------------------------------------
@@ -292,6 +321,7 @@ async function onCallback(sql: Sql, cb: TgCallback, now: Date, appUrl: string): 
   if (data.startsWith('i:') && INVITE.test(data.slice(2))) return acceptInvite(sql, cb, data.slice(2), now, appUrl);
   if (data.startsWith('r:')) return startReply(sql, cb, data.slice(2), now);
   if (data.startsWith('l:') && INVITE.test(data.slice(2))) return acceptPayer(sql, cb, data.slice(2), now);
+  if (data.startsWith('tl:') && INVITE.test(data.slice(3))) return acceptLogin(sql, cb, data.slice(3), now);
   if (data.startsWith('pc:')) return paidPressed(sql, cb, data.slice(3), now);
   return [{ method: 'answerCallbackQuery', params: { callback_query_id: cb.id } }];
 }

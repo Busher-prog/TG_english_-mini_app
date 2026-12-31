@@ -1,9 +1,9 @@
 'use client';
 
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, Loader2, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useCabinet, CABINET_LOCALES } from '@/components/cabinet/i18n';
 import { Field, TextInput } from '@/components/teacher/common';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,47 @@ function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const supabase = supabaseBrowser();
+  const [tg, setTg] = useState<'idle' | 'waiting' | 'expired' | 'error'>('idle');
+  const [tgUrl, setTgUrl] = useState<string | null>(null);
+  const [showEmail, setShowEmail] = useState(false);
+  const next = safeNext(params.get('next'));
+
+  // While the teacher confirms in the bot, ask every 2 seconds whether it is done (10 minutes at most).
+  useEffect(() => {
+    if (tg !== 'waiting') return;
+    let stop = false;
+    const tick = async () => {
+      const r = (await fetch('/api/auth/teacher/telegram', { cache: 'no-store', credentials: 'same-origin' })
+        .then((x) => x.json())
+        .catch(() => ({ status: 'pending' }))) as { status: string };
+      if (stop) return;
+      if (r.status === 'ok') window.location.assign(next);
+      else if (r.status === 'expired') setTg('expired');
+      else timer = setTimeout(tick, 2000);
+    };
+    let timer = setTimeout(tick, 2000);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [tg, next]);
+
+  const telegram = async () => {
+    setError(null);
+    // The tab is opened before the request so the browser does not block it as a pop-up.
+    const tab = window.open('', '_blank');
+    const res = await fetch('/api/auth/teacher/telegram', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+    const body = res?.ok ? ((await res.json()) as { url: string }) : null;
+    if (!body) {
+      tab?.close();
+      setTg('error');
+      return;
+    }
+    if (tab) tab.location.href = body.url;
+    else window.location.href = body.url;
+    setTgUrl(body.url);
+    setTg('waiting');
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +85,7 @@ function LoginForm() {
       setError(t('login.forbidden'));
       return;
     }
-    window.location.assign(safeNext(params.get('next')));
+    window.location.assign(next);
   };
 
   return (
@@ -57,7 +98,35 @@ function LoginForm() {
           <p className="text-sm font-medium text-muted-foreground">{t('login.subtitle')}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t('login.title')}</h1>
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-3xl border border-border bg-card p-6">
+        <div className="space-y-3 rounded-3xl border border-border bg-card p-6">
+          {tg === 'waiting' ? (
+            <div className="space-y-3 text-center" data-testid="tg-waiting">
+              <Loader2 className="mx-auto size-6 animate-spin text-primary" />
+              <p className="text-sm font-medium">{t('login.tgWaiting')}</p>
+              <p className="text-xs text-muted-foreground">{t('login.tgWaitingHint')}</p>
+              {tgUrl && (
+                <a href={tgUrl} target="_blank" rel="noreferrer" className="inline-block text-sm font-medium text-primary hover:underline">
+                  {t('login.tgOpenAgain')}
+                </a>
+              )}
+            </div>
+          ) : (
+            <>
+              <Button type="button" className="w-full" onClick={() => void telegram()} data-testid="tg-login">
+                <Send className="size-4" /> {t('login.telegram')}
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">{t('login.telegramHint')}</p>
+              {tg === 'expired' && <p role="alert" className="text-center text-sm text-danger">{t('login.tgExpired')}</p>}
+              {tg === 'error' && <p role="alert" className="text-center text-sm text-danger">{t('login.tgError')}</p>}
+            </>
+          )}
+        </div>
+        {!showEmail ? (
+          <button type="button" className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-foreground" onClick={() => setShowEmail(true)} data-testid="email-login">
+            {t('login.byEmail')}
+          </button>
+        ) : (
+        <form onSubmit={submit} className="mt-4 space-y-4 rounded-3xl border border-border bg-card p-6">
           {!supabase && (
             <p role="alert" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning">
               {t('login.notConfigured')}
@@ -78,6 +147,7 @@ function LoginForm() {
             {busy ? '…' : t('login.submit')}
           </Button>
         </form>
+        )}
         <div className="mt-6 flex flex-col items-center gap-4">
           <Link href="/admin" className="text-sm font-medium text-primary hover:underline">
             {t('login.demo')}

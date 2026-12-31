@@ -8615,11 +8615,15 @@ components:
             $ref: '#/components/schemas/AiPack'
         ai:
           $ref: '#/components/schemas/AiConfig'
+        signupOpen:
+          type: boolean
+          description: Anyone may create a teacher account by signing in with Telegram.
       required:
       - defaultPlan
       - plans
       - packs
       - ai
+      - signupOpen
       description: Prices, limits, AI model and budget. PUT accepts any part of it; missing fields keep their value.
     PlatformConfigUpdate:
       type: object

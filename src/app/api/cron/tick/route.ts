@@ -10,6 +10,7 @@ import { planAutomation, planMonthlyReports } from '@/server/services/automation
 import { runScheduled } from '@/server/services/outreach';
 import { expireStale } from '@/server/services/ai-credits';
 import { runDrafts, tidyDrafts } from '@/server/services/ai-drafts';
+import { tidyLogins } from '@/server/services/teacher-login';
 import { getProvider } from '@/server/ai/provider';
 import { getBot } from '@/server/telegram/api';
 import { appUrl } from '@/server/telegram/setup';
@@ -48,6 +49,7 @@ async function tick(request: NextRequest) {
   // AI generations that never finished give their credit and budget back.
   const aiExpired = await tx((sql) => expireStale(sql, now));
   const aiTidy = await tx((sql) => tidyDrafts(sql, now));
+  const logins = await tx((sql) => tidyLogins(sql, now));
   // Drafts whose after-response run was lost (the server restarted) are picked up here.
   const aiRun = await runDrafts(getPool(), getProvider(), () => new Date(), 1);
   const base = appUrl(request.nextUrl.origin);
@@ -59,7 +61,7 @@ async function tick(request: NextRequest) {
     for (const k of Object.keys(total) as (keyof typeof total)[]) total[k] += r[k];
     if (r.sent + r.skipped + r.failed + r.postponed < 25) break;
   }
-  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, reminded, scheduled, automated, reports, aiExpired, aiFailed: aiTidy.failed, aiPurged: aiTidy.purged, aiRun, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ok: true, planned, opened, cleaned, lessons: plannedLessons, charged, reminded, scheduled, automated, reports, aiExpired, aiFailed: aiTidy.failed, aiPurged: aiTidy.purged, aiRun, logins, ...total, bot: Boolean(bot) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export const GET = tick;
